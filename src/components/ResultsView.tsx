@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Check, Copy } from "lucide-react";
 import { CostReportSummary } from "@/lib/cost-engine";
+import { formatInr, formatInrExact, USD_TO_INR } from "@/lib/currency";
 import { QUALITY_LABELS, TASK_TYPE_LABELS } from "@/lib/models";
 import { LeverChart } from "./LeverChart";
 
@@ -11,17 +12,6 @@ interface ResultsViewProps {
   reportId: string;
   summary: CostReportSummary;
   createdAt: string;
-}
-
-function money(val: number): string {
-  return `$${Math.round(val).toLocaleString("en-US")}`;
-}
-
-function exactMoney(val: number): string {
-  return `$${val.toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
 }
 
 export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) {
@@ -93,7 +83,7 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
   }
 
   const tweetText = encodeURIComponent(
-    `Checked our LLM bill with TokenTrim: ${money(summary.currentMonthlySpend)}/mo → ${money(summary.optimisedMonthlySpend)}/mo (${money(summary.annualSelfServeSavings)}/yr saved).`
+    `Checked our LLM bill with TokenTrim: ${formatInr(summary.currentMonthlySpend)}/mo → ${formatInr(summary.optimisedMonthlySpend)}/mo (${formatInr(summary.annualSelfServeSavings)}/yr saved).`
   );
 
   return (
@@ -151,31 +141,34 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
       <section aria-label="Headline savings" className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
           <div className="text-xs font-medium text-slate-500">Current Monthly Spend</div>
-          <div className="mt-1 font-mono text-3xl font-bold text-slate-900 tabular-nums">
-            {money(summary.currentMonthlySpend)}
+          <div className="mt-1 font-mono text-2xl font-bold text-slate-900 tabular-nums sm:text-3xl">
+            {formatInr(summary.currentMonthlySpend)}
             <span className="text-sm font-normal text-slate-500">/mo</span>
+          </div>
+          <div className="mt-1 text-xs text-slate-400">
+            Converted at ₹{USD_TO_INR}/$1
           </div>
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
           <div className="text-xs font-medium text-slate-500">Optimised Monthly Spend</div>
-          <div className="mt-1 font-mono text-3xl font-bold text-emerald-700 tabular-nums">
-            {money(summary.optimisedMonthlySpend)}
+          <div className="mt-1 font-mono text-2xl font-bold text-emerald-700 tabular-nums sm:text-3xl">
+            {formatInr(summary.optimisedMonthlySpend)}
             <span className="text-sm font-normal text-slate-500">/mo</span>
           </div>
           <div className="mt-1 text-xs text-slate-500">
-            {money(summary.optimisedWithMeterlineSpend)}/mo with Meterline (-20%)
+            {formatInr(summary.optimisedWithMeterlineSpend)}/mo with Meterline (-20%)
           </div>
         </div>
 
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 sm:p-5">
           <div className="text-xs font-semibold text-emerald-800">Annual Savings</div>
-          <div className="mt-1 font-mono text-3xl font-bold text-emerald-700 tabular-nums">
-            {money(summary.annualSelfServeSavings)}
+          <div className="mt-1 font-mono text-2xl font-bold text-emerald-700 tabular-nums sm:text-3xl">
+            {formatInr(summary.annualSelfServeSavings)}
             <span className="text-sm font-normal text-emerald-700">/yr</span>
           </div>
           <div className="mt-1 text-xs text-emerald-800">
-            {summary.savingsPct}% reduction · {money(summary.annualTotalWithMeterlineSavings)}/yr w/ Meterline
+            {summary.savingsPct}% cut · {formatInr(summary.annualTotalWithMeterlineSavings)}/yr w/ Meterline
           </div>
         </div>
       </section>
@@ -185,10 +178,10 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
         <section className="mb-6 flex flex-col gap-3 rounded-xl bg-slate-900 p-4 text-white sm:flex-row sm:items-center sm:justify-between sm:p-5">
           <div>
             <div className="text-sm font-bold">
-              High-savings workload ({money(summary.monthlyTotalWithMeterlineSavings)}/mo total opportunity)
+              High-savings workload ({formatInr(summary.monthlyTotalWithMeterlineSavings)}/mo total opportunity)
             </div>
             <p className="mt-1 text-xs text-slate-300">
-              Meterline committed capacity adds another {money(summary.leverBreakdown.meterline)}/mo (flat 20% off optimised spend) via a single routing gateway.
+              Meterline committed capacity adds another {formatInr(summary.leverBreakdown.meterline)}/mo (flat 20% off optimised spend) via a single routing gateway.
             </p>
           </div>
           <a
@@ -202,7 +195,7 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
 
       {summary.tierClassification === "already_efficient" && (
         <section className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-          <strong>Your setup is already efficient</strong> (under $50/mo in self-serve savings). We won&apos;t invent savings—sign up below if you want price-drop alerts for your stack.
+          <strong>Your setup is already efficient</strong> (under {formatInr(50)}/mo in self-serve savings). We won&apos;t invent savings—sign up below if you want price-drop alerts for your stack.
         </section>
       )}
 
@@ -249,11 +242,11 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
               </div>
               <div className="sm:text-right">
                 <div className="text-xs text-slate-500">
-                  {item.currentModel.name} ({exactMoney(item.currentMonthlyCost)}) →{" "}
+                  {item.currentModel.name} ({formatInrExact(item.currentMonthlyCost)}) →{" "}
                   <strong className="text-slate-900">{item.activeModel.name}</strong>
                 </div>
                 <div className="font-mono text-lg font-bold text-emerald-700 tabular-nums">
-                  Save {exactMoney(item.totalSelfServeSavings)}/mo
+                  Save {formatInrExact(item.totalSelfServeSavings)}/mo
                 </div>
               </div>
             </div>
@@ -283,9 +276,9 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
                     </span>
                   </div>
                   <div className="mt-1 font-mono text-sm font-bold text-slate-900 tabular-nums">
-                    {exactMoney(opt.monthlyWithLeversCost)}/mo{" "}
+                    {formatInrExact(opt.monthlyWithLeversCost)}/mo{" "}
                     <span className="text-xs font-medium text-emerald-700">
-                      (-{exactMoney(opt.savingsVsCurrent)})
+                      (-{formatInrExact(opt.savingsVsCurrent)})
                     </span>
                   </div>
                   <p className="mt-1.5 text-xs text-slate-600">{opt.tradeoffNote}</p>
@@ -367,11 +360,11 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
               className="mt-1 min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-emerald-600 sm:min-h-0 sm:text-sm"
             >
               <option value="">Prefer not to say</option>
-              <option value="<$100">Under $100 / mo</option>
-              <option value="$100–$1k">$100 – $1,000 / mo</option>
-              <option value="$1k–$10k">$1,000 – $10,000 / mo</option>
-              <option value="$10k–$50k">$10,000 – $50,000 / mo</option>
-              <option value="$50k+">$50,000+ / mo</option>
+              <option value="<₹10k">Under ₹10,000 / mo</option>
+              <option value="₹10k–₹1L">₹10,000 – ₹1,00,000 / mo</option>
+              <option value="₹1L–₹10L">₹1,00,000 – ₹10,00,000 / mo</option>
+              <option value="₹10L–₹50L">₹10,00,000 – ₹50,00,000 / mo</option>
+              <option value="₹50L+">₹50,00,000+ / mo</option>
             </select>
           </div>
 

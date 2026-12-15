@@ -87,7 +87,19 @@ export const leadCaptureSchema = z.object({
   companyName: z.string().trim().max(120).optional().default(""),
   role: z.string().trim().max(80).optional().default(""),
   monthlySpendBand: z
-    .enum(["", "<$100", "$100–$1k", "$1k–$10k", "$10k–$50k", "$50k+"])
+    .enum([
+      "",
+      "<₹10k",
+      "₹10k–₹1L",
+      "₹1L–₹10L",
+      "₹10L–₹50L",
+      "₹50L+",
+      "<$100",
+      "$100–$1k",
+      "$1k–$10k",
+      "$10k–$50k",
+      "$50k+",
+    ])
     .optional()
     .default(""),
   alertOnly: z.boolean().optional().default(false),

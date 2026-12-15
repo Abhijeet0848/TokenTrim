@@ -7,6 +7,7 @@ import {
   METERLINE_COMMITTED_DISCOUNT,
 } from "./cost-engine";
 import { getModelById } from "./models";
+import { formatInr, formatInrExact, USD_TO_INR } from "./currency";
 import { WorkloadLine } from "./schemas";
 
 const baseSupportBot: WorkloadLine = {
@@ -141,5 +142,12 @@ describe("Cost Engine", () => {
     ]);
     assert.ok(report.monthlyTotalWithMeterlineSavings > 1000);
     assert.equal(report.tierClassification, "high_savings");
+  });
+
+  it("formats USD cost totals into Indian Rupees (en-IN lakh/crore grouping)", () => {
+    assert.equal(USD_TO_INR, 92);
+    // $1,440 * 92 = ₹1,32,480
+    assert.equal(formatInr(1440), "₹1,32,480");
+    assert.equal(formatInrExact(0.1), "₹9.20");
   });
 });

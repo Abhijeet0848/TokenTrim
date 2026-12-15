@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowRight, Plus, Sparkles, Trash2 } from "lucide-react";
 import { MAX_INTAKE_INPUT_CHARS } from "@/lib/abuse-protection";
+import { formatInrExact } from "@/lib/currency";
 import {
   getModelsByProvider,
   PROVIDERS,
@@ -368,7 +369,7 @@ export function WorkloadBuilder() {
                     >
                       {providerModels.map((m) => (
                         <option key={m.id} value={m.id}>
-                          {m.name} (${m.inputPer1M}/${m.outputPer1M})
+                          {m.name} ({formatInrExact(m.inputPer1M)}/{formatInrExact(m.outputPer1M)})
                         </option>
                       ))}
                     </select>

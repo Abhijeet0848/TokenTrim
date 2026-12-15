@@ -1,6 +1,6 @@
 # Automated Tests
 
-TokenTrim uses Node's built-in `node:test` runner compiled via `tsconfig.tests.json` (11 total automated tests: 7 on the deterministic cost engine, 4 on LLM intake validation and abuse protection).
+TokenTrim uses Node's built-in `node:test` runner compiled via `tsconfig.tests.json` (12 total automated tests: 8 on the deterministic cost engine & INR formatting, 4 on LLM intake validation and abuse protection).
 
 ## How to Run
 
@@ -12,7 +12,7 @@ npm run test
 
 ## Test Inventory
 
-### 1. Cost Engine (`src/lib/cost-engine.test.ts` — 7 tests)
+### 1. Cost Engine (`src/lib/cost-engine.test.ts` — 8 tests)
 
 1. **`computes exact baseline monthly spend from published per-1M rates`**
    - Verifies `computeStandardMonthlyCost` on `GPT-6.3 Astra` ($8.00 in / $40.00 out per 1M) for 40k requests × 2,500 input / 400 output tokens equals `$1,440.00`.
@@ -28,6 +28,8 @@ npm run test
    - Tests a lean `Llama 3.2 3B Turbo` classification workload and verifies `monthlySelfServeSavings < 50` triggers the `"already_efficient"` classification (no invented savings).
 7. **`classifies >$1,000/mo savings workloads as high_savings to surface Meterline`**
    - Verifies high-volume inefficient workloads classify as `"high_savings"` to trigger the Meterline CTA.
+8. **`formats USD cost totals into Indian Rupees (en-IN lakh/crore grouping)`**
+   - Confirms `USD_TO_INR` (`92`), `formatInr(1440)` → `"₹1,32,480"`, and `formatInrExact(0.1)` → `"₹9.20"`.
 
 ### 2. LLM Intake Validation & Abuse Protection (`src/lib/intake.test.ts` — 4 tests)
 
