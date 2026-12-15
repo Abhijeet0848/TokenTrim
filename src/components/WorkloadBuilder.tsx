@@ -238,12 +238,12 @@ export function WorkloadBuilder() {
           </label>
           <textarea
             id="plain-english-input"
-            rows={2}
+            rows={4}
             maxLength={MAX_INTAKE_INPUT_CHARS}
             value={plainEnglish}
             onChange={(e) => setPlainEnglish(e.target.value)}
             placeholder='e.g. "Support bot on GPT-4-class models, 40k chats/mo, long system prompt, plus a nightly job tagging 200k tickets."'
-            className="w-full rounded-lg border border-slate-300 p-3 text-base text-slate-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 sm:text-sm"
+            className="min-h-24 w-full rounded-lg border border-slate-300 p-3 text-base leading-relaxed text-slate-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 sm:min-h-20 sm:text-sm"
           />
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
