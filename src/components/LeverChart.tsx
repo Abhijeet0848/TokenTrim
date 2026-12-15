@@ -90,20 +90,28 @@ export function LeverChart({
           bar.label.startsWith("5.");
 
         return (
-          <div key={bar.label} className="grid grid-cols-1 gap-1.5 sm:grid-cols-12 sm:items-center sm:gap-3">
-            <div className="sm:col-span-4">
-              <div className="text-sm font-medium text-slate-900">{bar.label}</div>
-              <div className="text-xs text-slate-500">{bar.note}</div>
+          <div
+            key={bar.label}
+            className="rounded-lg border border-slate-100 bg-slate-50/50 p-2.5 sm:grid sm:grid-cols-12 sm:items-center sm:gap-3 sm:border-0 sm:bg-transparent sm:p-0"
+          >
+            <div className="mb-1.5 flex items-baseline justify-between gap-2 sm:col-span-4 sm:mb-0 sm:block">
+              <div className="min-w-0">
+                <div className="text-sm font-medium text-slate-900">{bar.label}</div>
+                <div className="text-xs text-slate-500">{bar.note}</div>
+              </div>
+              <div className={`shrink-0 font-mono text-sm tabular-nums sm:hidden ${bar.textClass}`}>
+                {isSavingsLever && bar.amount > 0 ? `-${formatUsd(bar.amount)}` : formatUsd(bar.amount)}
+              </div>
             </div>
             <div className="sm:col-span-6">
-              <div className="h-6 w-full overflow-hidden rounded-md bg-slate-100">
+              <div className="h-5 w-full overflow-hidden rounded-md bg-slate-200/70 sm:h-6 sm:bg-slate-100">
                 <div
                   className={`h-full rounded-md transition-all duration-300 ${bar.color}`}
                   style={{ width: `${pct}%` }}
                 />
               </div>
             </div>
-            <div className={`text-right font-mono text-sm tabular-nums sm:col-span-2 ${bar.textClass}`}>
+            <div className={`hidden text-right font-mono text-sm tabular-nums sm:col-span-2 sm:block ${bar.textClass}`}>
               {isSavingsLever && bar.amount > 0 ? `-${formatUsd(bar.amount)}` : formatUsd(bar.amount)}
             </div>
           </div>

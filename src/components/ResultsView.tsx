@@ -108,49 +108,49 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
   );
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:py-12">
+    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8 lg:py-12">
       {/* Top Bar */}
-      <header className="mb-8 flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
+      <header className="mb-6 flex flex-col gap-4 border-b border-slate-200 pb-5 sm:mb-8 sm:flex-row sm:items-center sm:justify-between sm:pb-6">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/"
               className="inline-flex items-center gap-1.5 text-lg font-bold tracking-tight text-slate-900"
             >
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-emerald-600 text-xs font-bold text-white">
+              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-emerald-600 text-xs font-bold text-white">
                 TT
               </span>
               TokenTrim
             </Link>
             <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-              Public Report #{reportId}
+              Report #{reportId}
             </span>
           </div>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1.5 text-xs text-slate-500">
             Generated {new Date(createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} · Privacy-safe URL (email & company stripped)
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
           <button
             type="button"
             onClick={handleCopy}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-xs transition hover:bg-slate-50"
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-xs transition hover:bg-slate-50 sm:min-h-0 sm:px-3.5"
           >
             {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
-            {copied ? "Copied link" : "Copy share URL"}
+            {copied ? "Copied link" : "Copy URL"}
           </button>
           <a
             href={`https://twitter.com/intent/tweet?text=${tweetText}&url=${encodeURIComponent(shareUrl)}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-xs transition hover:bg-slate-50"
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-xs transition hover:bg-slate-50 sm:min-h-0 sm:px-3.5"
           >
             Share on X
           </a>
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-slate-800"
+            className="col-span-2 inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-slate-800 sm:col-span-1 sm:min-h-0"
           >
             Edit Workload
           </Link>
@@ -158,8 +158,8 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
       </header>
 
       {/* Headline Metrics */}
-      <section aria-label="Headline savings summary" className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+      <section aria-label="Headline savings summary" className="mb-6 grid grid-cols-1 gap-3.5 sm:mb-8 sm:gap-4 md:grid-cols-3">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Current Monthly Spend
           </div>
@@ -172,7 +172,7 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Optimised Monthly Spend
           </div>
@@ -185,7 +185,7 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
           </div>
         </div>
 
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-6 shadow-xs">
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 shadow-xs sm:p-6">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-emerald-800">
               Potential Annual Savings
@@ -246,7 +246,7 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
       )}
 
       {/* Lever Contribution Chart */}
-      <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+      <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
         <div className="mb-5 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-lg font-bold text-slate-900">
@@ -291,7 +291,7 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
         {summary.lines.map((item) => (
           <article
             key={item.line.id}
-            className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
+            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6"
           >
             <div className="flex flex-col gap-4 border-b border-slate-100 pb-5 md:flex-row md:items-start md:justify-between">
               <div>
@@ -384,7 +384,7 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
       {/* Lead Capture / Save Report / Price-Drop Alert */}
       <section
         id="save-report"
-        className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8"
+        className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-8"
       >
         <div className="max-w-2xl">
           <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-700">
@@ -426,7 +426,7 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="alex@company.com"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
+              className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 sm:text-sm"
             />
           </div>
 
@@ -440,7 +440,7 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
               value={companyName}
               onChange={(e) => setCompanyName(e.target.value)}
               placeholder="Acme AI"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
+              className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 sm:text-sm"
             />
           </div>
 
@@ -454,7 +454,7 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
               value={role}
               onChange={(e) => setRole(e.target.value)}
               placeholder="CTO / Staff Engineer"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
+              className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 sm:text-sm"
             />
           </div>
 
@@ -466,7 +466,7 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
               id="lead-spend"
               value={monthlySpendBand}
               onChange={(e) => setMonthlySpendBand(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
+              className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 sm:text-sm"
             >
               <option value="">Prefer not to say</option>
               <option value="<$100">Under $100 / mo</option>
@@ -481,7 +481,7 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
+              className="min-h-11 w-full rounded-lg bg-slate-900 px-5 py-2.5 text-base font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60 sm:text-sm"
             >
               {submitting
                 ? "Saving..."
