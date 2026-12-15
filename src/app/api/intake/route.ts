@@ -9,7 +9,9 @@ import {
 } from "@/lib/abuse-protection";
 import { INTAKE_SYSTEM_PROMPT, validateAndNormalizeIntakeJson } from "@/lib/intake";
 
-const GEMINI_TIMEOUT_MS = 8500;
+const GEMINI_TIMEOUT_MS = 15000;
+const DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite";
+const FALLBACK_GEMINI_MODEL = "gemini-flash-lite-latest";
 
 const GEMINI_RESPONSE_SCHEMA = {
   type: Type.OBJECT,
@@ -142,29 +144,48 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const modelName = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+  const primaryModel = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+  const candidateModels =
+    primaryModel === FALLBACK_GEMINI_MODEL
+      ? [primaryModel]
+      : [primaryModel, FALLBACK_GEMINI_MODEL];
 
   try {
     const ai = new GoogleGenAI({ apiKey });
 
-    const timeoutPromise = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error("AI intake timed out")), GEMINI_TIMEOUT_MS)
-    );
+    let response: Awaited<ReturnType<typeof ai.models.generateContent>> | null = null;
+    let lastErr: unknown = null;
 
-    const response = await Promise.race([
-      ai.models.generateContent({
-        model: modelName,
-        contents: `Workload description:\n"""\n${description}\n"""`,
-        config: {
-          systemInstruction: INTAKE_SYSTEM_PROMPT,
-          temperature: 0.1,
-          maxOutputTokens: 900,
-          responseMimeType: "application/json",
-          responseSchema: GEMINI_RESPONSE_SCHEMA,
-        },
-      }),
-      timeoutPromise,
-    ]);
+    for (const modelName of candidateModels) {
+      try {
+        const timeoutPromise = new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("AI intake timed out")), GEMINI_TIMEOUT_MS)
+        );
+
+        response = await Promise.race([
+          ai.models.generateContent({
+            model: modelName,
+            contents: `Workload description:\n"""\n${description}\n"""`,
+            config: {
+              systemInstruction: INTAKE_SYSTEM_PROMPT,
+              temperature: 0.1,
+              maxOutputTokens: 1500,
+              responseMimeType: "application/json",
+              responseSchema: GEMINI_RESPONSE_SCHEMA,
+            },
+          }),
+          timeoutPromise,
+        ]);
+        break;
+      } catch (err) {
+        lastErr = err;
+        console.error(`[TokenTrim intake] model ${modelName} failed:`, err);
+      }
+    }
+
+    if (!response) {
+      throw lastErr instanceof Error ? lastErr : new Error("All Gemini models failed");
+    }
 
     const usage = response.usageMetadata;
     recordIntakeSpend(
@@ -185,6 +206,7 @@ export async function POST(req: NextRequest) {
       notes: parsed.notes,
     });
   } catch (err) {
+    console.error("[TokenTrim intake] fallback triggered:", err);
     const msg =
       err instanceof Error && err.message.includes("timed out")
         ? "AI intake timed out before responding. Switched to manual workload editor."

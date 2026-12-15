@@ -46,7 +46,7 @@ Create a Supabase project and run [supabase/schema.sql](supabase/schema.sql) in 
 | :--- | :--- | :--- |
 | `NEXT_PUBLIC_APP_URL` | Yes (prod) | Canonical public origin for share URLs, OG metadata, and report emails |
 | `GEMINI_API_KEY` | Optional (for AI intake) | Server-only Google Gemini API key for `/api/intake` |
-| `GEMINI_MODEL` | Optional | Defaults to `gemini-2.5-flash` |
+| `GEMINI_MODEL` | Optional | Defaults to `gemini-3.1-flash-lite` |
 | `INTAKE_DAILY_BUDGET_USD` | Optional | Daily hard spend cap on Gemini key (max `$5.00`) |
 | `AI_INTAKE_ENABLED` | Optional | Set `"false"` to disable AI intake and test manual-only fallback |
 | `SUPABASE_URL` | Yes (prod) | Supabase project URL (server-only) |
@@ -59,7 +59,7 @@ Create a Supabase project and run [supabase/schema.sql](supabase/schema.sql) in 
 ## Decisions (5 Key Trade-Offs)
 
 1. **Sequential disjoint slicing for Caching vs. Batch (`1 - batch%` vs. `batch%`):** Many teams assume you can multiply a 90% caching discount and a 50% batch discount across 100% of tokens. Several providers (like Together AI and Groq) explicitly disallow stacking batch and caching. Applying caching *only* to the real-time `(1 - batch%)` slice and batch *only* to the async `batch%` slice guarantees zero double-counting and produces numbers engineers can defend in a budget review.
-2. **Gemini 2.5 Flash solely for intake; 100% deterministic TypeScript for math:** Using an LLM to calculate costs or invent recommendations is slow, expensive, and non-reproducible. Constraining Gemini strictly to structured JSON extraction (`responseSchema` + Zod validation) with an 8.5s timeout and instant manual fallback keeps unit economics tiny (<$0.002/parse) and ensures identical inputs always produce identical dollar figures.
+2. **Gemini 3.1 Flash-Lite solely for intake; 100% deterministic TypeScript for math:** Using an LLM to calculate costs or invent recommendations is slow, expensive, and non-reproducible. Constraining Gemini strictly to structured JSON extraction (`responseSchema` + Zod validation) with a 15s timeout and instant manual fallback keeps unit economics tiny (<$0.002/parse) and ensures identical inputs always produce identical dollar figures.
 3. **Splitting `reports` (public-safe) and `leads` (private) at the database table level:** Rather than filtering out `email` and `companyName` in frontend props, we never write PII into the `reports` table at all. Even if someone inspects the SSR payload or `/r/[id]` API response, email and company name physically do not exist on the public report record.
 4. **Native Node test runner (`node:test`) + pure CSS/SVG charts instead of Vitest/Recharts:** Keeping charting in lightweight semantic HTML/CSS bars avoids shipping 150KB+ of client chart JS, protecting mobile Lighthouse Performance (>=85). Compiling tests with `tsc` and running `node --test` avoids unsigned `.node` addon blocks on locked-down Windows machines while staying identical in Ubuntu GitHub Actions CI.
 5. **Conservative provider assumptions (Peak DeepSeek rates, $0 serverless cache on Together):** DeepSeek offers 50% off-peak rates outside busy UTC windows, and Together serverless offers best-effort caching with no TTL SLA. We baseline DeepSeek at Peak rates (modeling Off-Peak only on the async/batchable share) and model `$0` serverless cache savings on Together so users are pleasantly surprised by actual invoices rather than disappointed.

@@ -4,9 +4,9 @@ TokenTrim uses an LLM in **exactly one place**: `POST /api/intake` (`src/app/api
 
 ## Model & Configuration
 
-- **Model:** `gemini-2.5-flash` (configured via `GEMINI_MODEL`, default `gemini-2.5-flash`)
+- **Model:** `gemini-3.1-flash-lite` (with automatic fallback to `gemini-flash-lite-latest`, configured via `GEMINI_MODEL`)
 - **Temperature:** `0.1` (near-deterministic extraction)
-- **Max Output Tokens:** `900`
+- **Max Output Tokens:** `1500`
 - **Structured Output Mode:** `responseMimeType: "application/json"` with `responseSchema` enforced at the Gemini API level, followed by strict `zod` validation (`intakeResponseSchema` in `src/lib/schemas.ts`).
 
 ## Full System Prompt (`src/lib/intake.ts`)

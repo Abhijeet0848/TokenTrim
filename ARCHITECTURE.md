@@ -6,7 +6,7 @@
 flowchart TD
   U[Visitor Browser] -->|1. Plain-English text| API_I[POST /api/intake]
   API_I -->|Rate limit + $5/day cap| GUARD[Abuse & Budget Guard]
-  GUARD -->|Valid & under cap| GEM[Gemini 2.5 Flash JSON Schema]
+  GUARD -->|Valid & under cap| GEM[Gemini 3.1 Flash-Lite JSON Schema]
   GEM -->|Validated WorkloadLine[]| U
   GUARD -->|Disabled / Cap hit / Error| FB[Fallback to Manual Editor]
   FB --> U
@@ -27,7 +27,7 @@ flowchart TD
 
 ## Data Flow: Plain-English Input to Final Report
 
-1. **Intake (Optional AI):** The visitor types a freeform description (<= 1,200 chars) on `/` and clicks *Extract Workload Fields*. `/api/intake` checks IP rate limits and the daily spend cap, calls Gemini 2.5 Flash with `responseMimeType: "application/json"`, validates the response against `intakeResponseSchema`, snaps any unknown model IDs to valid catalog entries, and returns `WorkloadLine[]` with `inferredFields` tagged.
+1. **Intake (Optional AI):** The visitor types a freeform description (<= 1,200 chars) on `/` and clicks *Extract Workload Fields*. `/api/intake` checks IP rate limits and the daily spend cap, calls Gemini 3.1 Flash-Lite with `responseMimeType: "application/json"`, validates the response against `intakeResponseSchema`, snaps any unknown model IDs to valid catalog entries, and returns `WorkloadLine[]` with `inferredFields` tagged.
 2. **Human Review & Local Persistence:** The extracted lines populate `WorkloadBuilder`, which displays yellow `Inferred` badges and saves state automatically to `localStorage` (`tokentrim_workload_v1`). If AI intake fails, times out (8.5s), or is turned off, the user edits the exact same manual form seamlessly.
 3. **Deterministic Cost Calculation:** Clicking *See My Cost Breakdown* sends `lines` to `POST /api/reports`. The server validates inputs with `workloadInputArraySchema` and runs `calculateWorkloadReport()` in `src/lib/cost-engine.ts` — 100% deterministic TypeScript with zero AI calls.
 4. **Public Shareable Report:** `savePublicReport()` writes only the anonymous `workloadLines` and `summary` to Supabase (`reports` table) under a random 8-char URL-safe ID, then redirects to `/r/[id]`.
@@ -42,7 +42,7 @@ flowchart TD
 ## Bounding LLM Cost and Latency
 
 1. **Strict Input Cap:** `MAX_INTAKE_INPUT_CHARS = 1200` (~350 input tokens max).
-2. **Strict Output Cap:** `maxOutputTokens: 900` on `gemini-2.5-flash` (~$0.0005–$0.002 per request).
+2. **Strict Output Cap:** `maxOutputTokens: 1500` on `gemini-3.1-flash-lite` (~$0.0005–$0.002 per request).
 3. **Per-IP Rate Limit:** 12 requests per 15-minute sliding window per IP (`429 Retry-After`).
 4. **Hard Daily Budget Circuit Breaker:** `canSpendOnIntake()` tracks cumulative UTC daily spend and blocks any Gemini call once `INTAKE_DAILY_BUDGET_USD` ($5.00 ceiling) is reached, returning `503 fallbackToManual: true` so the user drops seamlessly into the manual calculator.
 5. **Bounded Latency:** An 8.5-second `Promise.race` timeout aborts slow upstream responses and triggers manual fallback.
