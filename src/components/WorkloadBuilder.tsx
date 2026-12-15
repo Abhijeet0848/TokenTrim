@@ -328,11 +328,11 @@ export function WorkloadBuilder() {
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
                   <div className="min-w-0">
                     <label
                       htmlFor={`provider-${index}`}
-                      className="flex items-center justify-between gap-1 text-xs font-medium text-slate-700"
+                      className="flex flex-wrap items-center justify-between gap-1 text-xs font-medium text-slate-700"
                     >
                       <span>Provider</span>
                       {isInferred(line, "provider") && <InferredBadge />}
@@ -343,7 +343,7 @@ export function WorkloadBuilder() {
                       onChange={(e) =>
                         handleProviderChange(index, e.target.value as ProviderId)
                       }
-                      className="mt-1 min-h-11 w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-base text-slate-900 sm:min-h-0 sm:text-sm"
+                      className="mt-1 min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 sm:min-h-0 sm:text-sm"
                     >
                       {PROVIDERS.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -356,20 +356,20 @@ export function WorkloadBuilder() {
                   <div className="min-w-0">
                     <label
                       htmlFor={`model-${index}`}
-                      className="flex items-center justify-between gap-1 text-xs font-medium text-slate-700"
+                      className="flex flex-wrap items-center justify-between gap-1 text-xs font-medium text-slate-700"
                     >
-                      <span>Model</span>
+                      <span>Model (in / out per 1M)</span>
                       {isInferred(line, "modelId") && <InferredBadge />}
                     </label>
                     <select
                       id={`model-${index}`}
                       value={line.modelId}
                       onChange={(e) => updateLine(index, { modelId: e.target.value })}
-                      className="mt-1 min-h-11 w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-base text-slate-900 sm:min-h-0 sm:text-sm"
+                      className="mt-1 min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 sm:min-h-0 sm:text-sm"
                     >
                       {providerModels.map((m) => (
                         <option key={m.id} value={m.id}>
-                          {m.name} ({formatInrExact(m.inputPer1M)}/{formatInrExact(m.outputPer1M)})
+                          {m.name} ({formatInrExact(m.inputPer1M).replace(/\.00$/, "")}/{formatInrExact(m.outputPer1M).replace(/\.00$/, "")})
                         </option>
                       ))}
                     </select>
@@ -378,7 +378,7 @@ export function WorkloadBuilder() {
                   <div className="min-w-0">
                     <label
                       htmlFor={`task-${index}`}
-                      className="flex items-center justify-between gap-1 text-xs font-medium text-slate-700"
+                      className="flex flex-wrap items-center justify-between gap-1 text-xs font-medium text-slate-700"
                     >
                       <span>Task Type</span>
                       {isInferred(line, "taskType") && <InferredBadge />}
@@ -389,7 +389,7 @@ export function WorkloadBuilder() {
                       onChange={(e) =>
                         updateLine(index, { taskType: e.target.value as TaskType })
                       }
-                      className="mt-1 min-h-11 w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-base text-slate-900 sm:min-h-0 sm:text-sm"
+                      className="mt-1 min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 sm:min-h-0 sm:text-sm"
                     >
                       {Object.entries(TASK_TYPE_LABELS).map(([k, v]) => (
                         <option key={k} value={k}>
@@ -402,7 +402,7 @@ export function WorkloadBuilder() {
                   <div className="min-w-0">
                     <label
                       htmlFor={`quality-${index}`}
-                      className="flex items-center justify-between gap-1 text-xs font-medium text-slate-700"
+                      className="flex flex-wrap items-center justify-between gap-1 text-xs font-medium text-slate-700"
                     >
                       <span>Quality</span>
                       {isInferred(line, "qualityRequirement") && <InferredBadge />}
@@ -415,7 +415,7 @@ export function WorkloadBuilder() {
                           qualityRequirement: e.target.value as QualityRequirement,
                         })
                       }
-                      className="mt-1 min-h-11 w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-base text-slate-900 sm:min-h-0 sm:text-sm"
+                      className="mt-1 min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 sm:min-h-0 sm:text-sm"
                     >
                       {Object.entries(QUALITY_LABELS).map(([k, v]) => (
                         <option key={k} value={k}>
@@ -428,7 +428,7 @@ export function WorkloadBuilder() {
                   <div className="min-w-0">
                     <label
                       htmlFor={`reqs-${index}`}
-                      className="flex items-center justify-between gap-1 text-xs font-medium text-slate-700"
+                      className="flex flex-wrap items-center justify-between gap-1 text-xs font-medium text-slate-700"
                     >
                       <span>Requests / month</span>
                       {isInferred(line, "requestsPerMonth") && <InferredBadge />}
@@ -445,14 +445,14 @@ export function WorkloadBuilder() {
                           requestsPerMonth: Math.max(1, Number(e.target.value) || 0),
                         })
                       }
-                      className="mt-1 min-h-11 w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 font-mono text-base text-slate-900 tabular-nums sm:min-h-0 sm:text-sm"
+                      className="mt-1 min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-base text-slate-900 tabular-nums sm:min-h-0 sm:text-sm"
                     />
                   </div>
 
                   <div className="min-w-0">
                     <label
                       htmlFor={`in-tokens-${index}`}
-                      className="flex items-center justify-between gap-1 text-xs font-medium text-slate-700"
+                      className="flex flex-wrap items-center justify-between gap-1 text-xs font-medium text-slate-700"
                     >
                       <span>Avg Input Tokens</span>
                       {isInferred(line, "avgInputTokens") && <InferredBadge />}
@@ -469,14 +469,14 @@ export function WorkloadBuilder() {
                           avgInputTokens: Math.max(1, Number(e.target.value) || 0),
                         })
                       }
-                      className="mt-1 min-h-11 w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 font-mono text-base text-slate-900 tabular-nums sm:min-h-0 sm:text-sm"
+                      className="mt-1 min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-base text-slate-900 tabular-nums sm:min-h-0 sm:text-sm"
                     />
                   </div>
 
                   <div className="min-w-0">
                     <label
                       htmlFor={`out-tokens-${index}`}
-                      className="flex items-center justify-between gap-1 text-xs font-medium text-slate-700"
+                      className="flex flex-wrap items-center justify-between gap-1 text-xs font-medium text-slate-700"
                     >
                       <span>Avg Output Tokens</span>
                       {isInferred(line, "avgOutputTokens") && <InferredBadge />}
@@ -493,63 +493,62 @@ export function WorkloadBuilder() {
                           avgOutputTokens: Math.max(0, Number(e.target.value) || 0),
                         })
                       }
-                      className="mt-1 min-h-11 w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 font-mono text-base text-slate-900 tabular-nums sm:min-h-0 sm:text-sm"
+                      className="mt-1 min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-base text-slate-900 tabular-nums sm:min-h-0 sm:text-sm"
                     />
                   </div>
 
-                  <div className="grid min-w-0 grid-cols-2 gap-2">
-                    <div className="min-w-0">
-                      <label
-                        htmlFor={`prefix-${index}`}
-                        className="flex items-center justify-between gap-1 text-xs font-medium text-slate-700"
-                      >
-                        <span className="truncate">Prefix %</span>
-                        {isInferred(line, "repeatedPrefixPct") && <InferredBadge />}
-                      </label>
-                      <input
-                        id={`prefix-${index}`}
-                        type="number"
-                        inputMode="numeric"
-                        min={0}
-                        max={100}
-                        value={line.repeatedPrefixPct}
-                        onChange={(e) =>
-                          updateLine(index, {
-                            repeatedPrefixPct: Math.min(
-                              100,
-                              Math.max(0, Number(e.target.value) || 0)
-                            ),
-                          })
-                        }
-                        className="mt-1 min-h-11 w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 font-mono text-base text-slate-900 tabular-nums sm:min-h-0 sm:text-sm"
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <label
-                        htmlFor={`batch-${index}`}
-                        className="flex items-center justify-between gap-1 text-xs font-medium text-slate-700"
-                      >
-                        <span className="truncate">24h Batch %</span>
-                        {isInferred(line, "batchablePct") && <InferredBadge />}
-                      </label>
-                      <input
-                        id={`batch-${index}`}
-                        type="number"
-                        inputMode="numeric"
-                        min={0}
-                        max={100}
-                        value={line.batchablePct}
-                        onChange={(e) =>
-                          updateLine(index, {
-                            batchablePct: Math.min(
-                              100,
-                              Math.max(0, Number(e.target.value) || 0)
-                            ),
-                          })
-                        }
-                        className="mt-1 min-h-11 w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 font-mono text-base text-slate-900 tabular-nums sm:min-h-0 sm:text-sm"
-                      />
-                    </div>
+                  <div className="min-w-0">
+                    <label
+                      htmlFor={`prefix-${index}`}
+                      className="flex flex-wrap items-center justify-between gap-1 text-xs font-medium text-slate-700"
+                    >
+                      <span>Repeated Prefix %</span>
+                      {isInferred(line, "repeatedPrefixPct") && <InferredBadge />}
+                    </label>
+                    <input
+                      id={`prefix-${index}`}
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={100}
+                      value={line.repeatedPrefixPct}
+                      onChange={(e) =>
+                        updateLine(index, {
+                          repeatedPrefixPct: Math.min(
+                            100,
+                            Math.max(0, Number(e.target.value) || 0)
+                          ),
+                        })
+                      }
+                      className="mt-1 min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-base text-slate-900 tabular-nums sm:min-h-0 sm:text-sm"
+                    />
+                  </div>
+
+                  <div className="min-w-0">
+                    <label
+                      htmlFor={`batch-${index}`}
+                      className="flex flex-wrap items-center justify-between gap-1 text-xs font-medium text-slate-700"
+                    >
+                      <span>24h Batchable %</span>
+                      {isInferred(line, "batchablePct") && <InferredBadge />}
+                    </label>
+                    <input
+                      id={`batch-${index}`}
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={100}
+                      value={line.batchablePct}
+                      onChange={(e) =>
+                        updateLine(index, {
+                          batchablePct: Math.min(
+                            100,
+                            Math.max(0, Number(e.target.value) || 0)
+                          ),
+                        })
+                      }
+                      className="mt-1 min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-base text-slate-900 tabular-nums sm:min-h-0 sm:text-sm"
+                    />
                   </div>
                 </div>
               </div>
