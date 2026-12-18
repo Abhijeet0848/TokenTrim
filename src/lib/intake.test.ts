@@ -4,7 +4,7 @@ import {
   __resetAbuseStateForTests,
   canSpendOnIntake,
   checkRateLimit,
-  recordIntakeSpend,
+  reserveIntakeBudget,
 } from "./abuse-protection";
 import { validateAndNormalizeIntakeJson } from "./intake";
 
@@ -88,18 +88,24 @@ describe("LLM Intake Validation & Abuse Protection", () => {
     assert.ok(parsed.lines[0].inferredFields?.includes("modelId"));
   });
 
-  it("enforces IP rate limits and hard $5/day LLM spend cap", () => {
+  it("enforces IP rate limits and the reserved $5/day LLM budget", async () => {
     for (let i = 0; i < 3; i++) {
       assert.equal(checkRateLimit("intake", "1.2.3.4", 3, 60_000).allowed, true);
     }
     assert.equal(checkRateLimit("intake", "1.2.3.4", 3, 60_000).allowed, false);
 
-    for (let i = 0; i < 10_000; i++) {
-      recordIntakeSpend(1000, 800);
-      if (!canSpendOnIntake().allowed) break;
+    for (let i = 0; i < 1000; i++) {
+      assert.equal((await reserveIntakeBudget()).allowed, true);
     }
-    const budget = canSpendOnIntake();
-    assert.equal(budget.allowed, false);
-    assert.ok(budget.limitUsd <= 5);
+    assert.equal((await reserveIntakeBudget()).allowed, false);
+    assert.equal(canSpendOnIntake().allowed, false);
+    assert.ok(canSpendOnIntake().limitUsd <= 5);
+  });
+
+  it("reserves the per-call maximum before consuming the daily budget", async () => {
+    const first = await reserveIntakeBudget();
+    assert.equal(first.allowed, true);
+    assert.equal(first.reservedUsd, 0.005);
+    assert.equal(first.limitUsd, 5);
   });
 });

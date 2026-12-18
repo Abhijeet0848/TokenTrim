@@ -1,6 +1,6 @@
 # Automated Tests
 
-TokenTrim uses Node's built-in `node:test` runner compiled via `tsconfig.tests.json` (12 total automated tests: 8 on the deterministic cost engine & INR formatting, 4 on LLM intake validation and abuse protection).
+TokenTrim uses Node's built-in `node:test` runner compiled via `tsconfig.tests.json` (14 total automated tests: 8 on the deterministic cost engine & INR formatting, 5 on LLM intake validation and abuse protection, and 1 production configuration guard).
 
 ## How to Run
 
@@ -8,7 +8,7 @@ TokenTrim uses Node's built-in `node:test` runner compiled via `tsconfig.tests.j
 npm run test
 ```
 
-*(Compiles `src/lib/**/*.ts` into `.test-dist/` and executes `node --test .test-dist/cost-engine.test.js .test-dist/intake.test.js`.)*
+*(Compiles `src/lib/**/*.ts` into `.test-dist/` and executes the compiled cost-engine, intake, and storage test files.)*
 
 ## Test Inventory
 
@@ -31,13 +31,20 @@ npm run test
 8. **`formats USD cost totals into Indian Rupees (en-IN lakh/crore grouping)`**
    - Confirms `USD_TO_INR` (`92`), `formatInr(1440)` → `"₹1,32,480"`, and `formatInrExact(0.1)` → `"₹9.20"`.
 
-### 2. LLM Intake Validation & Abuse Protection (`src/lib/intake.test.ts` — 4 tests)
+### 2. LLM Intake Validation & Abuse Protection (`src/lib/intake.test.ts` — 5 tests)
 
-8. **`parses valid structured JSON (even wrapped in markdown fences) and preserves inferredFields`**
+9. **`parses valid structured JSON (even wrapped in markdown fences) and preserves inferredFields`**
    - Tests `validateAndNormalizeIntakeJson` against fenced JSON output and verifies `inferredFields` are preserved for UI review.
-9. **`rejects malformed JSON or out-of-range schema values`**
+10. **`rejects malformed JSON or out-of-range schema values`**
    - Verifies non-JSON strings and negative token/request numbers throw validation errors so `/api/intake` cleanly falls back to the manual form.
-10. **`snaps hallucinated model IDs to the provider default and marks modelId as inferred`**
+11. **`snaps hallucinated model IDs to the provider default and marks modelId as inferred`**
     - Confirms unknown model IDs (e.g., `claude-imaginary-9000`) snap to a valid catalog model (`claude-sonnet-5.5`) and add `"modelId"` to `inferredFields`.
-11. **`enforces IP rate limits and hard $5/day LLM spend cap`**
-    - Tests `checkRateLimit` sliding-window blocking and verifies `canSpendOnIntake()` trips the circuit breaker at or below the `$5.00/day` ceiling.
+12. **`enforces IP rate limits and the reserved $5/day LLM budget`**
+    - Tests `checkRateLimit` sliding-window blocking and verifies per-call reservations stop at the `$5.00/day` ceiling.
+13. **`reserves the per-call maximum before consuming the daily budget`**
+    - Verifies each model attempt reserves `$0.005` before an upstream call.
+
+### 3. Production Configuration (`src/lib/storage.test.ts` — 1 test)
+
+14. **`requires Supabase in production for persistence and shared abuse limits`**
+    - Verifies report writes, distributed rate limits, and daily intake reservations all fail closed when production Supabase credentials are missing.

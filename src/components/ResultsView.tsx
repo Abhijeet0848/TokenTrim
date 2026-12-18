@@ -188,7 +188,7 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
             href="#save-report"
             className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 sm:min-h-0"
           >
-            Book Meterline Call
+            Request a Meterline Call
           </a>
         </section>
       )}

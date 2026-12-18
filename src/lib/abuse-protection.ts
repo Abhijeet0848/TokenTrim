@@ -1,10 +1,16 @@
 /**
- * In-memory rate limiter and hard daily LLM spend cap.
- * Protects /api/intake, /api/leads, and /api/reports from abuse.
+ * Local-development abuse limits. Production limits use atomic Supabase RPCs
+ * so serverless instances share the same per-IP windows and daily budget.
  */
 
-export const MAX_INTAKE_INPUT_CHARS = 1200;
+import {
+  consumeDistributedRateLimit,
+  reserveDistributedIntakeBudget,
+} from "./storage";
+
+export { MAX_INTAKE_INPUT_CHARS } from "./intake-constants";
 export const DEFAULT_DAILY_BUDGET_USD = 5.0;
+export const INTAKE_BUDGET_RESERVATION_USD = 0.005;
 
 interface RateEntry {
   timestamps: number[];
@@ -68,6 +74,18 @@ export function checkRateLimit(
   };
 }
 
+export async function enforceRateLimit(
+  namespace: string,
+  ip: string,
+  maxRequests: number,
+  windowMs: number
+): Promise<{ allowed: boolean; retryAfterSec: number; remaining: number }> {
+  if (process.env.NODE_ENV === "production") {
+    return consumeDistributedRateLimit(namespace, ip, maxRequests, windowMs);
+  }
+  return checkRateLimit(namespace, ip, maxRequests, windowMs);
+}
+
 export function canSpendOnIntake(estimatedWorstCaseUsd = 0.005): {
   allowed: boolean;
   spentUsd: number;
@@ -82,16 +100,28 @@ export function canSpendOnIntake(estimatedWorstCaseUsd = 0.005): {
   };
 }
 
-export function recordIntakeSpend(inputTokens: number, outputTokens: number): number {
+export async function reserveIntakeBudget(): Promise<{
+  allowed: boolean;
+  reservedUsd: number;
+  limitUsd: number;
+}> {
+  const limitUsd = getDailyBudgetLimitUsd();
+  if (process.env.NODE_ENV === "production") {
+    const reservation = await reserveDistributedIntakeBudget(
+      INTAKE_BUDGET_RESERVATION_USD,
+      limitUsd
+    );
+    return { ...reservation, limitUsd };
+  }
+
   resetIfNewDay();
-  // Conservative Gemini 2.5 Flash worst-case upper bound ($0.30/1M in, $2.50/1M out)
-  const cost =
-    (Math.max(0, inputTokens) / 1_000_000) * 0.3 +
-    (Math.max(0, outputTokens) / 1_000_000) * 2.5;
-  const billed = Math.max(0.0005, cost);
-  spendState.spentUsd += billed;
-  spendState.callCount += 1;
-  return spendState.spentUsd;
+  const allowed =
+    spendState.spentUsd + INTAKE_BUDGET_RESERVATION_USD <= limitUsd;
+  if (allowed) {
+    spendState.spentUsd += INTAKE_BUDGET_RESERVATION_USD;
+    spendState.callCount += 1;
+  }
+  return { allowed, reservedUsd: spendState.spentUsd, limitUsd };
 }
 
 export function getClientIp(headers: Headers): string {

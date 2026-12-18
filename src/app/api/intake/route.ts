@@ -1,17 +1,20 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { NextRequest, NextResponse } from "next/server";
 import {
-  canSpendOnIntake,
-  checkRateLimit,
+  enforceRateLimit,
   getClientIp,
   MAX_INTAKE_INPUT_CHARS,
-  recordIntakeSpend,
+  reserveIntakeBudget,
 } from "@/lib/abuse-protection";
 import { INTAKE_SYSTEM_PROMPT, validateAndNormalizeIntakeJson } from "@/lib/intake";
 
 const GEMINI_TIMEOUT_MS = 15000;
 const DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite";
 const FALLBACK_GEMINI_MODEL = "gemini-flash-lite-latest";
+const SUPPORTED_GEMINI_MODELS = new Set([
+  DEFAULT_GEMINI_MODEL,
+  FALLBACK_GEMINI_MODEL,
+]);
 
 const GEMINI_RESPONSE_SCHEMA = {
   type: Type.OBJECT,
@@ -69,7 +72,7 @@ export async function POST(req: NextRequest) {
   const ip = getClientIp(req.headers);
 
   // Per-IP rate limit: 12 requests per 15 minutes
-  const rate = checkRateLimit("intake", ip, 12, 15 * 60 * 1000);
+  const rate = await enforceRateLimit("intake", ip, 12, 15 * 60 * 1000);
   if (!rate.allowed) {
     return NextResponse.json(
       {
@@ -130,21 +133,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Hard daily spend cap check ($5/day default)
-  const budget = canSpendOnIntake(0.005);
-  if (!budget.allowed) {
+  const primaryModel = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+  if (!SUPPORTED_GEMINI_MODELS.has(primaryModel)) {
     return NextResponse.json(
       {
         ok: false,
         fallbackToManual: true,
-        error:
-          "Today's AI intake budget cap has been reached. Use the manual workload builder below — all cost calculations run locally without AI.",
+        error: "GEMINI_MODEL is not supported by the intake budget guard.",
       },
       { status: 503 }
     );
   }
 
-  const primaryModel = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
   const candidateModels =
     primaryModel === FALLBACK_GEMINI_MODEL
       ? [primaryModel]
@@ -152,46 +152,74 @@ export async function POST(req: NextRequest) {
 
   try {
     const ai = new GoogleGenAI({ apiKey });
+    const deadline = Date.now() + GEMINI_TIMEOUT_MS;
 
     let response: Awaited<ReturnType<typeof ai.models.generateContent>> | null = null;
     let lastErr: unknown = null;
 
     for (const modelName of candidateModels) {
+      let budget: Awaited<ReturnType<typeof reserveIntakeBudget>>;
       try {
-        const timeoutPromise = new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error("AI intake timed out")), GEMINI_TIMEOUT_MS)
+        budget = await reserveIntakeBudget();
+      } catch (err) {
+        console.error("[TokenTrim intake] budget reservation failed:", err);
+        return NextResponse.json(
+          {
+            ok: false,
+            fallbackToManual: true,
+            error:
+              "Could not verify today's AI intake budget. Use the manual workload builder instead.",
+          },
+          { status: 503 }
         );
+      }
+      if (!budget.allowed) {
+        return NextResponse.json(
+          {
+            ok: false,
+            fallbackToManual: true,
+            error:
+              "Today's AI intake budget cap has been reached. Use the manual workload builder below — all cost calculations run locally without AI.",
+          },
+          { status: 503 }
+        );
+      }
 
-        response = await Promise.race([
-          ai.models.generateContent({
-            model: modelName,
-            contents: `Workload description:\n"""\n${description}\n"""`,
-            config: {
-              systemInstruction: INTAKE_SYSTEM_PROMPT,
-              temperature: 0.1,
-              maxOutputTokens: 1500,
-              responseMimeType: "application/json",
-              responseSchema: GEMINI_RESPONSE_SCHEMA,
-            },
-          }),
-          timeoutPromise,
-        ]);
+      const remainingMs = deadline - Date.now();
+      if (remainingMs <= 0) {
+        lastErr = new Error("AI intake timed out");
+        break;
+      }
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), remainingMs);
+      try {
+        response = await ai.models.generateContent({
+          model: modelName,
+          contents: `Workload description:\n"""\n${description}\n"""`,
+          config: {
+            abortSignal: controller.signal,
+            systemInstruction: INTAKE_SYSTEM_PROMPT,
+            temperature: 0.1,
+            maxOutputTokens: 1500,
+            responseMimeType: "application/json",
+            responseSchema: GEMINI_RESPONSE_SCHEMA,
+          },
+        });
         break;
       } catch (err) {
-        lastErr = err;
+        lastErr =
+          Date.now() >= deadline ? new Error("AI intake timed out") : err;
         console.error(`[TokenTrim intake] model ${modelName} failed:`, err);
+        if (Date.now() >= deadline) break;
+      } finally {
+        clearTimeout(timeout);
       }
     }
 
     if (!response) {
       throw lastErr instanceof Error ? lastErr : new Error("All Gemini models failed");
     }
-
-    const usage = response.usageMetadata;
-    recordIntakeSpend(
-      usage?.promptTokenCount ?? Math.ceil(description.length / 3) + 400,
-      usage?.candidatesTokenCount ?? 450
-    );
 
     const rawText = response.text;
     if (!rawText) {

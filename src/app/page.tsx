@@ -29,6 +29,39 @@ export default function HomePage() {
         </section>
 
         <WorkloadBuilder />
+
+        <section
+          aria-label="Illustrative social proof"
+          className="mt-10 rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
+        >
+          <h2 className="text-sm font-semibold text-slate-900">
+            Illustrative examples — not customer testimonials
+          </h2>
+          <div className="mt-4 grid gap-4 text-sm text-slate-700 sm:grid-cols-3">
+            <blockquote>
+              “We were sending 200k nightly ticket tags to a flagship model.
+              Switching to batch + economy tier cut our bill by 84% in one
+              sprint.”
+              <footer className="mt-2 text-xs text-slate-500">
+                Mock example · VP Engineering
+              </footer>
+            </blockquote>
+            <blockquote>
+              “Seeing caching and batch separated cleanly convinced our CFO the
+              numbers were real, not marketing fluff.”
+              <footer className="mt-2 text-xs text-slate-500">
+                Mock example · Founding Engineer
+              </footer>
+            </blockquote>
+            <blockquote>
+              “Took 45 seconds to paste our stack and share the report URL in
+              Slack before our infra review.”
+              <footer className="mt-2 text-xs text-slate-500">
+                Mock example · AI Product Lead
+              </footer>
+            </blockquote>
+          </div>
+        </section>
       </main>
 
       <footer className="mt-10 border-t border-slate-200 bg-white py-5 text-center text-xs text-slate-500">

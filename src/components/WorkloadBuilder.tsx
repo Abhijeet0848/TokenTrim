@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowRight, Plus, Sparkles, Trash2 } from "lucide-react";
-import { MAX_INTAKE_INPUT_CHARS } from "@/lib/abuse-protection";
+import { MAX_INTAKE_INPUT_CHARS } from "@/lib/intake-constants";
 import { formatInrExact } from "@/lib/currency";
 import {
   getModelsByProvider,

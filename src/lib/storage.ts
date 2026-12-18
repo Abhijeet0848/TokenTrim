@@ -30,7 +30,12 @@ const LOCAL_DB_PATH = path.join(LOCAL_DB_DIR, "store.json");
 function getSupabaseClient(): SupabaseClient | null {
   const url = process.env.SUPABASE_URL?.trim();
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  if (!url || !key) return null;
+  if (!url && !key && process.env.NODE_ENV !== "production") return null;
+  if (!url || !key) {
+    throw new Error(
+      "SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must both be configured outside local development."
+    );
+  }
   return createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -84,6 +89,78 @@ export async function savePublicReport(
   db.reports[report.id] = report;
   await writeLocalDb(db);
   return report;
+}
+
+export async function consumeDistributedRateLimit(
+  namespace: string,
+  identity: string,
+  maxRequests: number,
+  windowMs: number
+): Promise<{ allowed: boolean; retryAfterSec: number; remaining: number }> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error("Distributed rate limiting requires configured Supabase credentials.");
+  }
+
+  const bucket = crypto
+    .createHash("sha256")
+    .update(`${namespace}:${identity}`)
+    .digest("hex");
+  const { data, error } = await supabase.rpc("consume_rate_limit", {
+    p_bucket: bucket,
+    p_max_requests: maxRequests,
+    p_window_seconds: Math.ceil(windowMs / 1000),
+  });
+
+  if (error) {
+    throw new Error(`Failed to enforce distributed rate limit: ${error.message}`);
+  }
+
+  const result = Array.isArray(data) ? data[0] : null;
+  if (
+    !result ||
+    typeof result.allowed !== "boolean" ||
+    typeof result.retry_after_sec !== "number" ||
+    typeof result.remaining !== "number"
+  ) {
+    throw new Error("Supabase returned an invalid distributed rate limit result.");
+  }
+
+  return {
+    allowed: result.allowed,
+    retryAfterSec: result.retry_after_sec,
+    remaining: result.remaining,
+  };
+}
+
+export async function reserveDistributedIntakeBudget(
+  reservationUsd: number,
+  dailyLimitUsd: number
+): Promise<{ allowed: boolean; reservedUsd: number }> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error("Distributed intake budget requires configured Supabase credentials.");
+  }
+
+  const { data, error } = await supabase.rpc("reserve_intake_budget", {
+    p_reservation_usd: reservationUsd,
+    p_daily_limit_usd: dailyLimitUsd,
+  });
+
+  if (error) {
+    throw new Error(`Failed to reserve daily intake budget: ${error.message}`);
+  }
+
+  const result = Array.isArray(data) ? data[0] : null;
+  if (
+    !result ||
+    typeof result.allowed !== "boolean" ||
+    typeof result.reserved_usd !== "number"
+  ) {
+    throw new Error("Supabase returned an invalid intake budget result.");
+  }
+
+  return { allowed: result.allowed, reservedUsd: result.reserved_usd };
 }
 
 export async function getPublicReportById(
