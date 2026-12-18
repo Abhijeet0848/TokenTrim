@@ -4,6 +4,9 @@ import { calculateWorkloadReport } from "@/lib/cost-engine";
 import { workloadInputArraySchema } from "@/lib/schemas";
 import { savePublicReport } from "@/lib/storage";
 
+export const runtime = "nodejs";
+export const maxDuration = 15;
+
 export async function POST(req: NextRequest) {
   const ip = getClientIp(req.headers);
   const rate = await enforceRateLimit("reports", ip, 25, 15 * 60 * 1000);

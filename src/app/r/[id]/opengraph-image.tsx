@@ -2,6 +2,9 @@ import { ImageResponse } from "next/og";
 import { formatInrAscii } from "@/lib/currency";
 import { getPublicReportById } from "@/lib/storage";
 
+export const runtime = "nodejs";
+export const revalidate = 3600;
+
 export const size = {
   width: 1200,
   height: 630,

@@ -8,6 +8,10 @@ import {
 } from "@/lib/abuse-protection";
 import { INTAKE_SYSTEM_PROMPT, validateAndNormalizeIntakeJson } from "@/lib/intake";
 
+export const runtime = "nodejs";
+// Gemini is allowed 15s; leave headroom for cold start under Vercel's function limit.
+export const maxDuration = 30;
+
 const GEMINI_TIMEOUT_MS = 15000;
 const DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite";
 const FALLBACK_GEMINI_MODEL = "gemini-flash-lite-latest";
@@ -68,21 +72,19 @@ const GEMINI_RESPONSE_SCHEMA = {
   required: ["lines"],
 };
 
+function intakeGuardError(err: unknown): string {
+  const message = err instanceof Error ? err.message : "";
+  if (message.includes("SUPABASE_URL")) {
+    return "AI intake needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY on Vercel. Add both, redeploy, then try again — or edit the workload manually below.";
+  }
+  if (message.includes("rate limit") || message.includes("intake budget")) {
+    return "AI intake could not check the shared usage limit. Run supabase/schema.sql in the Supabase SQL editor, then try again.";
+  }
+  return "AI intake is unavailable right now. Edit the workload manually below.";
+}
+
 export async function POST(req: NextRequest) {
   const ip = getClientIp(req.headers);
-
-  // Per-IP rate limit: 12 requests per 15 minutes
-  const rate = await enforceRateLimit("intake", ip, 12, 15 * 60 * 1000);
-  if (!rate.allowed) {
-    return NextResponse.json(
-      {
-        ok: false,
-        fallbackToManual: true,
-        error: `Too many AI intake requests from your IP. Please use the manual form below or retry in ${rate.retryAfterSec}s.`,
-      },
-      { status: 429, headers: { "Retry-After": String(rate.retryAfterSec) } }
-    );
-  }
 
   let body: { description?: unknown };
   try {
@@ -117,19 +119,39 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Feature flag & key check (tool must still work with AI turned off)
   const aiEnabled = process.env.AI_INTAKE_ENABLED !== "false";
   const apiKey = process.env.GEMINI_API_KEY?.trim();
-
   if (!aiEnabled || !apiKey) {
     return NextResponse.json(
       {
         ok: false,
         fallbackToManual: true,
         error:
-          "Plain-English AI intake is currently disabled or unconfigured. Fill in the manual workload builder below.",
+          "Plain-English AI intake is not configured. Set GEMINI_API_KEY on Vercel and redeploy, or fill in the manual workload builder below.",
       },
       { status: 503 }
+    );
+  }
+
+  // Per-IP rate limit: 12 requests per 15 minutes. Production uses Supabase.
+  let rate: Awaited<ReturnType<typeof enforceRateLimit>>;
+  try {
+    rate = await enforceRateLimit("intake", ip, 12, 15 * 60 * 1000);
+  } catch (err) {
+    console.error("[TokenTrim intake] rate limit failed:", err);
+    return NextResponse.json(
+      { ok: false, fallbackToManual: true, error: intakeGuardError(err) },
+      { status: 503 }
+    );
+  }
+  if (!rate.allowed) {
+    return NextResponse.json(
+      {
+        ok: false,
+        fallbackToManual: true,
+        error: `Too many AI intake requests from your IP. Please use the manual form below or retry in ${rate.retryAfterSec}s.`,
+      },
+      { status: 429, headers: { "Retry-After": String(rate.retryAfterSec) } }
     );
   }
 
@@ -167,8 +189,7 @@ export async function POST(req: NextRequest) {
           {
             ok: false,
             fallbackToManual: true,
-            error:
-              "Could not verify today's AI intake budget. Use the manual workload builder instead.",
+            error: intakeGuardError(err),
           },
           { status: 503 }
         );

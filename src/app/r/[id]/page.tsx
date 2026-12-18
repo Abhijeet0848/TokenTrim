@@ -4,6 +4,9 @@ import { ResultsView } from "@/components/ResultsView";
 import { formatInr } from "@/lib/currency";
 import { getPublicReportById } from "@/lib/storage";
 
+export const runtime = "nodejs";
+export const revalidate = 3600;
+
 interface ReportPageProps {
   params: Promise<{ id: string }>;
 }

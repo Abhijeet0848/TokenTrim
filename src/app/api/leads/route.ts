@@ -4,6 +4,9 @@ import { sendReportEmail } from "@/lib/email";
 import { leadCaptureSchema } from "@/lib/schemas";
 import { getPublicReportById, saveLead } from "@/lib/storage";
 
+export const runtime = "nodejs";
+export const maxDuration = 15;
+
 export async function POST(req: NextRequest) {
   const ip = getClientIp(req.headers);
 

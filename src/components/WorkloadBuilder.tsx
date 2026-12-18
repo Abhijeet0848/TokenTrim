@@ -151,11 +151,16 @@ export function WorkloadBuilder() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ description: plainEnglish }),
       });
-      const data = (await res.json()) as {
-        ok?: boolean;
-        lines?: WorkloadLine[];
-        error?: string;
-      };
+      let data: { ok?: boolean; lines?: WorkloadLine[]; error?: string };
+      try {
+        data = (await res.json()) as typeof data;
+      } catch {
+        setIntakeBanner({
+          kind: "warning",
+          text: `AI intake failed (${res.status}). Set GEMINI_API_KEY, SUPABASE_URL, and SUPABASE_SERVICE_ROLE_KEY on Vercel, then redeploy.`,
+        });
+        return;
+      }
 
       if (!res.ok || !data.ok || !data.lines) {
         setIntakeBanner({

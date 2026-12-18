@@ -124,12 +124,21 @@ export async function reserveIntakeBudget(): Promise<{
   return { allowed, reservedUsd: spendState.spentUsd, limitUsd };
 }
 
+function firstForwardedIp(value: string | null): string | null {
+  if (!value) return null;
+  const ip = value.split(",")[0]?.trim();
+  return ip || null;
+}
+
 export function getClientIp(headers: Headers): string {
-  const forwarded = headers.get("x-forwarded-for");
-  if (forwarded) {
-    return forwarded.split(",")[0].trim();
-  }
-  return headers.get("x-real-ip")?.trim() || "127.0.0.1";
+  // On Vercel, x-forwarded-for can be spoofed by the client. x-vercel-forwarded-for
+  // is overwritten by the platform, and x-real-ip is the client address Vercel saw.
+  return (
+    firstForwardedIp(headers.get("x-vercel-forwarded-for")) ||
+    headers.get("x-real-ip")?.trim() ||
+    firstForwardedIp(headers.get("x-forwarded-for")) ||
+    "127.0.0.1"
+  );
 }
 
 // Test helper
