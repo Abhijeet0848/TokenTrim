@@ -5,10 +5,21 @@ import {
   calculateWorkloadReport,
   computeStandardMonthlyCost,
   METERLINE_COMMITTED_DISCOUNT,
-} from "./cost-engine";
+} from "./costEngine";
 import { getModelById } from "./models";
 import { formatInr, formatInrExact, USD_TO_INR } from "./currency";
 import { WorkloadLine } from "./schemas";
+import {
+  getModelsByProvider,
+  MODELS,
+  PROVIDERS,
+  QUALITY_REQUIRED_RANK,
+} from "../data/models";
+import {
+  qualityRequirementSchema,
+  taskTypeSchema,
+  workloadLineSchema,
+} from "../types/workload";
 
 const baseSupportBot: WorkloadLine = {
   id: "line-1",
@@ -19,134 +30,219 @@ const baseSupportBot: WorkloadLine = {
   avgInputTokens: 2_500,
   avgOutputTokens: 400,
   taskType: "chat",
-  qualityRequirement: "good_enough",
-  repeatedPrefixPct: 60, // 1,500 tokens >= 1,024 min
-  batchablePct: 0,
+  qualityRequirement: "good enough is fine",
+  repeatedPrefixShare: 0.6,
+  batchableShare: 0,
 };
 
 describe("Cost Engine", () => {
-  it("computes exact baseline monthly spend from published per-1M rates", () => {
+  it("uses the exact supported task and quality labels", () => {
+    assert.equal(taskTypeSchema.safeParse("classification/extraction").success, true);
+    assert.equal(taskTypeSchema.safeParse("classification").success, false);
+    assert.equal(qualityRequirementSchema.safeParse("must stay frontier").success, true);
+    assert.equal(qualityRequirementSchema.safeParse("good_enough").success, false);
+    assert.equal(
+      workloadLineSchema.safeParse({
+        ...baseSupportBot,
+        taskType: "RAG/Q&A",
+        qualityRequirement: "cheapest that works",
+      }).success,
+      true
+    );
+  });
+
+  it("accepts fractional shares only within the inclusive zero-to-one range", () => {
+    assert.equal(
+      workloadLineSchema.safeParse({
+        ...baseSupportBot,
+        repeatedPrefixShare: 1,
+        batchableShare: 0,
+      }).success,
+      true
+    );
+    assert.equal(
+      workloadLineSchema.safeParse({
+        ...baseSupportBot,
+        repeatedPrefixShare: 60,
+      }).success,
+      false
+    );
+    assert.equal(
+      workloadLineSchema.safeParse({
+        ...baseSupportBot,
+        batchableShare: -0.1,
+      }).success,
+      false
+    );
+  });
+
+  it("provides three source-linked catalog tiers per provider and marks retirement", () => {
+    assert.equal(PROVIDERS.length, 6);
+    for (const provider of PROVIDERS) {
+      const models = MODELS.filter((model) => model.provider === provider.id);
+      assert.equal(models.length, 3);
+      assert.deepEqual(
+        new Set(models.map((model) => model.tierClass)),
+        new Set(["flagship", "mid", "small"])
+      );
+      assert.ok(models.every((model) => model.pricingUrl.startsWith("https://")));
+      assert.ok(
+        models.every(
+          (model) =>
+            model.pricingStatus === "verified" ||
+            model.pricingStatus === "retired"
+        )
+      );
+      assert.ok(models.every((model) => /^\d{4}-\d{2}-\d{2}$/.test(model.pricingCheckedDate)));
+    }
+  });
+
+  it("excludes retired DeepSeek R1 from new model choices", () => {
+    assert.deepEqual(
+      getModelsByProvider("deepseek").map((model) => model.id),
+      ["deepseek-v4-pro", "deepseek-flash"]
+    );
+    const report = calculateLineCost({
+      ...baseSupportBot,
+      provider: "deepseek",
+      modelId: "deepseek-flash",
+    });
+    assert.notEqual(report.recommendedModel.id, "deepseek-r1");
+    assert.ok(
+      report.top3Options.every((option) => option.model.pricingStatus !== "retired")
+    );
+  });
+
+  it("computes baseline monthly spend from catalog rates", () => {
     const astra = getModelById("gpt-6.3-astra");
     assert.ok(astra);
-    // 40k * 2500 = 100M input -> 100 * $8 = $800
-    // 40k * 400 = 16M output -> 16 * $40 = $640
-    // Total = $1,440.00
     const cost = computeStandardMonthlyCost(astra, 40_000, 2_500, 400);
     assert.ok(Math.abs(cost - 1440) < 0.01);
   });
 
-  it("never double-counts levers: sum of lever savings + optimised spend equals current spend", () => {
+  it("applies sequential levers without overlap and includes the committed discount", () => {
     const hybridLine: WorkloadLine = {
       ...baseSupportBot,
-      batchablePct: 40, // 40% batch, 60% real-time with caching + downgrade + routing
+      batchableShare: 0.4,
     };
-
     const result = calculateLineCost(hybridLine);
+    const breakdown = result.leverBreakdown;
     const reconstructedCurrent =
-      result.downgradeSavings +
-      result.cachingSavings +
-      result.batchSavings +
-      result.routingSavings +
-      result.optimisedMonthlyCost;
+      breakdown.downgrade +
+      breakdown.caching +
+      breakdown.batch +
+      breakdown.routing +
+      breakdown.committedCapacity +
+      result.optimizedMonthlyCost;
 
-    assert.ok(
-      Math.abs(reconstructedCurrent - result.currentMonthlyCost) < 0.05,
-      `Expected ${reconstructedCurrent} to equal ${result.currentMonthlyCost}`
-    );
-    assert.ok(result.totalSelfServeSavings <= result.currentMonthlyCost);
-    assert.ok(result.optimisedMonthlyCost >= 0);
+    assert.ok(Math.abs(reconstructedCurrent - result.currentMonthlyCost) < 0.05);
+    assert.ok(result.monthlySavings <= result.currentMonthlyCost);
+    assert.equal(result.annualSavings, result.monthlySavings * 12);
+    assert.ok(result.optimizedMonthlyCost >= 0);
+    assert.ok(Object.values(breakdown).every((savings) => savings >= 0));
   });
 
-  it("applies caching ONLY to non-batch traffic so 100% batch yields $0 caching savings", () => {
-    const fullBatchLine: WorkloadLine = {
-      id: "line-batch",
-      label: "Nightly Ticket Tagging",
-      provider: "openai",
-      modelId: "gpt-6.3-astra",
-      requestsPerMonth: 200_000,
-      avgInputTokens: 2_000,
-      avgOutputTokens: 50,
-      taskType: "classification",
-      qualityRequirement: "cheapest",
-      repeatedPrefixPct: 75,
-      batchablePct: 100,
+  it("caches eligible prefixes before discounting the remaining batchable cost", () => {
+    const line: WorkloadLine = {
+      ...baseSupportBot,
+      taskType: "code generation",
+      qualityRequirement: "must stay frontier",
+      batchableShare: 1,
     };
-
-    const result = calculateLineCost(fullBatchLine);
+    const result = calculateLineCost(line);
+    assert.ok(result.cachingSavings > 0);
     assert.ok(result.batchSavings > 0);
-    assert.equal(result.cachingSavings, 0);
-    // Cheapest tier already moves 100% of traffic, so routing adds $0
-    assert.equal(result.routingSavings, 0);
+    const reconstructedCurrent = Object.values(result.leverBreakdown).reduce(
+      (total, savings) => total + savings,
+      result.optimizedMonthlyCost
+    );
+    assert.ok(Math.abs(reconstructedCurrent - result.currentMonthlyCost) < 0.05);
   });
 
-  it("respects provider minimum cache token floors (no caching savings below floor)", () => {
+  it("does not apply caching when explicit cache-write pricing is unavailable", () => {
     const shortPrefixLine: WorkloadLine = {
-      id: "line-short",
-      label: "Short Prompt Codegen",
+      ...baseSupportBot,
       provider: "google",
       modelId: "gemini-4-hydrogen",
-      requestsPerMonth: 10_000,
       avgInputTokens: 2_000,
-      avgOutputTokens: 200,
-      taskType: "codegen",
-      qualityRequirement: "good_enough",
-      repeatedPrefixPct: 20, // 400 tokens < 4,096 Gemini 4 implicit floor
-      batchablePct: 0,
+      avgOutputTokens: 200_000,
+      taskType: "code generation",
+      repeatedPrefixShare: 0.2,
     };
-
     const result = calculateLineCost(shortPrefixLine);
-    if (result.activeModel.minCacheTokens > 400) {
-      assert.equal(result.cachingSavings, 0);
-    }
-    assert.ok(result.activeModel.taskCapabilities.codegen >= 2);
+    assert.equal(result.recommendedModel.cacheWritePer1M, null);
+    assert.equal(result.cachingSavings, 0);
+    assert.ok(result.recommendedModel.taskCapabilities["code generation"] >= 2);
   });
 
-  it("applies Meterline 20% discount strictly on top of already-optimised spend", () => {
-    const report = calculateWorkloadReport([baseSupportBot]);
-    const expectedMeterline = report.optimisedMonthlySpend * METERLINE_COMMITTED_DISCOUNT;
-    assert.ok(Math.abs(report.leverBreakdown.meterline - expectedMeterline) < 0.05);
+  it("returns the three cheapest qualifying options in ascending order", () => {
+    const result = calculateLineCost(baseSupportBot);
+    assert.equal(result.top3Options.length, 3);
+    assert.deepEqual(
+      result.top3Options.map((option) => option.monthlyCost),
+      [...result.top3Options.map((option) => option.monthlyCost)].sort((a, b) => a - b)
+    );
+    assert.ok(result.top3Options.every((option) =>
+      option.model.taskCapabilities[result.line.taskType] >=
+        QUALITY_REQUIRED_RANK[result.line.qualityRequirement]
+    ));
+  });
+
+  it("is deterministic and prevents negative savings or costs", () => {
+    const expensiveRequest: WorkloadLine = {
+      ...baseSupportBot,
+      requestsPerMonth: 1,
+      repeatedPrefixShare: 1,
+      batchableShare: 1,
+    };
+    const first = calculateLineCost(expensiveRequest);
+    const second = calculateLineCost(expensiveRequest);
+    assert.deepEqual(first, second);
+    assert.ok(first.optimizedMonthlyCost >= 0);
+    assert.ok(first.monthlySavings >= 0);
+    assert.ok(Object.values(first.leverBreakdown).every((savings) => savings >= 0));
+  });
+
+  it("aggregates line savings and reports the committed-capacity lever", () => {
+    const report = calculateWorkloadReport([baseSupportBot, { ...baseSupportBot, id: "line-2" }]);
+    assert.equal(report.lines.length, 2);
+    assert.equal(
+      report.monthlySavings,
+      report.lines.reduce((total, line) => total + line.monthlySavings, 0)
+    );
+    const expectedCommitted =
+      report.optimisedMonthlySpend * METERLINE_COMMITTED_DISCOUNT;
     assert.ok(
-      Math.abs(
-        report.optimisedWithMeterlineSpend -
-          (report.optimisedMonthlySpend - report.leverBreakdown.meterline)
-      ) < 0.05
+      Math.abs(report.leverBreakdown.committedCapacity - expectedCommitted) < 0.05
     );
   });
 
-  it("classifies low-savings setups honestly as already_efficient (< $50/mo savings)", () => {
+  it("classifies savings with strict high and low thresholds", () => {
     const leanWorkload: WorkloadLine = {
-      id: "line-lean",
-      label: "Tiny Webhook Classifier",
-      provider: "together",
-      modelId: "llama-3.2-3b-turbo",
+      ...baseSupportBot,
+      provider: "openrouter",
+      modelId: "meta-llama/llama-3.1-8b-instruct",
       requestsPerMonth: 10_000,
       avgInputTokens: 300,
       avgOutputTokens: 20,
-      taskType: "classification",
-      qualityRequirement: "cheapest",
-      repeatedPrefixPct: 0,
-      batchablePct: 0,
+      taskType: "classification/extraction",
+      qualityRequirement: "cheapest that works",
+      repeatedPrefixShare: 0,
+      batchableShare: 0,
     };
+    const lowSavings = calculateWorkloadReport([leanWorkload]);
+    assert.ok(lowSavings.monthlySavings < 50);
+    assert.equal(lowSavings.tierClassification, "already_efficient");
 
-    const report = calculateWorkloadReport([leanWorkload]);
-    assert.ok(report.monthlySelfServeSavings < 50);
-    assert.equal(report.tierClassification, "already_efficient");
-  });
-
-  it("classifies >$1,000/mo savings workloads as high_savings to surface Meterline", () => {
-    const report = calculateWorkloadReport([
-      {
-        ...baseSupportBot,
-        requestsPerMonth: 120_000,
-      },
+    const highSavings = calculateWorkloadReport([
+      { ...baseSupportBot, requestsPerMonth: 120_000 },
     ]);
-    assert.ok(report.monthlyTotalWithMeterlineSavings > 1000);
-    assert.equal(report.tierClassification, "high_savings");
+    assert.ok(highSavings.monthlySavings > 1_000);
+    assert.equal(highSavings.tierClassification, "high_savings");
   });
 
-  it("formats USD cost totals into Indian Rupees (en-IN lakh/crore grouping)", () => {
+  it("formats USD cost totals into Indian Rupees", () => {
     assert.equal(USD_TO_INR, 92);
-    // $1,440 * 92 = ₹1,32,480
     assert.equal(formatInr(1440), "₹1,32,480");
     assert.equal(formatInrExact(0.1), "₹9.20");
   });

@@ -3,7 +3,7 @@ import { it } from "node:test";
 import { calculateWorkloadReport } from "./cost-engine";
 import { enforceRateLimit, reserveIntakeBudget } from "./abuse-protection";
 import { WorkloadLine } from "./schemas";
-import { savePublicReport } from "./storage";
+import { generateReportId, savePublicReport } from "./storage";
 
 const line: WorkloadLine = {
   id: "storage-test",
@@ -14,10 +14,16 @@ const line: WorkloadLine = {
   avgInputTokens: 100,
   avgOutputTokens: 20,
   taskType: "chat",
-  qualityRequirement: "good_enough",
-  repeatedPrefixPct: 0,
-  batchablePct: 0,
+  qualityRequirement: "good enough is fine",
+  repeatedPrefixShare: 0,
+  batchableShare: 0,
 };
+
+it("generates unique, URL-safe 128-bit public report IDs", () => {
+  const ids = Array.from({ length: 10 }, generateReportId);
+  assert.ok(ids.every((id) => /^[A-Za-z0-9_-]{22}$/.test(id)));
+  assert.equal(new Set(ids).size, ids.length);
+});
 
 it("requires Supabase in production for persistence and shared abuse limits", async () => {
   const previousNodeEnv = process.env.NODE_ENV;

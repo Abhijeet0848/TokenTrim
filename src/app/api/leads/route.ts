@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { enforceRateLimit, getClientIp } from "@/lib/abuse-protection";
-import { sendReportEmail } from "@/lib/email";
+import { enforceRateLimit, getClientIp } from "@/lib/rateLimit";
+import { captureLeadForReport } from "@/lib/captureLead";
 import { leadCaptureSchema } from "@/lib/schemas";
-import { getPublicReportById, saveLead } from "@/lib/storage";
 
 export async function POST(req: NextRequest) {
   const ip = getClientIp(req.headers);
@@ -44,36 +43,16 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const report = await getPublicReportById(parsed.data.reportId);
-  if (!report) {
-    return NextResponse.json({ error: "Report not found" }, { status: 404 });
-  }
-
-  const saved = await saveLead({
-    input: parsed.data,
-    estimatedMonthlySavings: report.summary.monthlyTotalWithMeterlineSavings,
-    estimatedAnnualSavings: report.summary.annualTotalWithMeterlineSavings,
-  });
-
   const origin =
     process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ||
     req.nextUrl.origin;
-  const reportUrl = `${origin}/r/${report.id}`;
-
-  const emailResult = await sendReportEmail({
-    to: parsed.data.email,
-    reportUrl,
-    monthlySavings: report.summary.monthlyTotalWithMeterlineSavings,
-    annualSavings: report.summary.annualTotalWithMeterlineSavings,
-    alertOnly: parsed.data.alertOnly,
-  });
+  const result = await captureLeadForReport(parsed.data, origin);
+  if (!result) {
+    return NextResponse.json({ error: "Report not found" }, { status: 404 });
+  }
 
   return NextResponse.json({
     ok: true,
-    leadId: saved.id,
-    storageMode: saved.storageMode,
-    emailSent: emailResult.sent,
-    emailMode: emailResult.mode,
-    reportUrl,
+    ...result,
   });
 }
