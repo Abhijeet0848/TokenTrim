@@ -22,11 +22,6 @@ export const leadCaptureSchema = z.object({
   monthlySpendBand: z
     .enum([
       "",
-      "<₹10k",
-      "₹10k–₹1L",
-      "₹1L–₹10L",
-      "₹10L–₹50L",
-      "₹50L+",
       "<$100",
       "$100–$1k",
       "$1k–$10k",

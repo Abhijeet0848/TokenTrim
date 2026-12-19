@@ -7,7 +7,7 @@ import {
   METERLINE_COMMITTED_DISCOUNT,
 } from "./costEngine";
 import { getModelById } from "./models";
-import { formatInr, formatInrExact, USD_TO_INR } from "./currency";
+import { formatUsd, formatUsdExact } from "./currency";
 import { WorkloadLine } from "./schemas";
 import {
   getModelsByProvider,
@@ -241,9 +241,8 @@ describe("Cost Engine", () => {
     assert.equal(highSavings.tierClassification, "high_savings");
   });
 
-  it("formats USD cost totals into Indian Rupees", () => {
-    assert.equal(USD_TO_INR, 92);
-    assert.equal(formatInr(1440), "₹1,32,480");
-    assert.equal(formatInrExact(0.1), "₹9.20");
+  it("formats cost totals in USD without currency conversion", () => {
+    assert.equal(formatUsd(1440), "$1,440");
+    assert.equal(formatUsdExact(0.1), "$0.10");
   });
 });

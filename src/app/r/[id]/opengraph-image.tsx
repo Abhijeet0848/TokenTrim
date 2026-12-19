@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import { formatInrAscii } from "@/lib/currency";
+import { formatUsdAscii } from "@/lib/currency";
 import { getPublicReportById } from "@/lib/storage";
 
 export const size = {
@@ -17,17 +17,17 @@ export default async function OpenGraphImage({
   const report = await getPublicReportById(id);
 
   const monthlySavings = report
-    ? formatInrAscii(report.summary.monthlySelfServeSavings)
-    : "Rs. 0";
+    ? formatUsdAscii(report.summary.monthlySelfServeSavings)
+    : "$0";
   const annualSavings = report
-    ? formatInrAscii(report.summary.annualSelfServeSavings)
-    : "Rs. 0";
+    ? formatUsdAscii(report.summary.annualSelfServeSavings)
+    : "$0";
   const currentSpend = report
-    ? `${formatInrAscii(report.summary.currentMonthlySpend)}/mo`
-    : "Rs. 0/mo";
+    ? `${formatUsdAscii(report.summary.currentMonthlySpend)}/mo`
+    : "$0/mo";
   const optimisedSpend = report
-    ? `${formatInrAscii(report.summary.optimisedMonthlySpend)}/mo`
-    : "Rs. 0/mo";
+    ? `${formatUsdAscii(report.summary.optimisedMonthlySpend)}/mo`
+    : "$0/mo";
   const savingsPct = report ? `${report.summary.savingsPct}%` : "0%";
   const lineCount = report ? report.summary.lines.length : 0;
 
