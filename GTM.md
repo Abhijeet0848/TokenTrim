@@ -1,30 +1,31 @@
-# Go-To-Market Plan (GTM)
+# Go-to-Market Plan
 
-## Target User & Moment of Need
+> Planning template only. Replace every bracketed value with evidence from your own target-user research and launch. Do not represent planned channels, targets, or expected conversion as actual results.
 
-**Exact Target User:** **VP of Engineering, Head of AI, or Staff/Founding Engineer** at a **Seed-to-Series B B2B SaaS company (10–80 employees)** running 2+ LLM features in production and spending **$2,500–$35,000/month** on OpenAI or Anthropic.
+## Target customer and problem
 
-**The Trigger Moment:** It happens on the **1st–5th of the month** when the founder or CFO forwards the OpenAI/Anthropic invoice in Slack with *"Wait, why did our AI bill jump 45% this month?"* That engineer opens Google or Hacker News searching for `"how to reduce OpenAI API bill"`, `"prompt caching vs batch API calculator"`, or `"cheaper alternative to Opus for classification"`. They do not want to book a sales call yet—they need defensible numbers they can screenshot for Friday's engineering sync.
+**Initial customer:** `[ROLE, COMPANY STAGE/SIZE, INDUSTRY, AND GEOGRAPHY]`. Identify the person who owns an LLM budget or has to explain its growth, and the engineer who can provide request volume, average tokens, model choices, and latency constraints. Confirm these are the same buyer or document how they differ.
 
-## Where They Spend Time Online
+**Trigger:** `[DESCRIBE A REAL EVENT THAT CREATES URGENCY: INVOICE REVIEW, FEATURE LAUNCH, COST SPIKE, OR MODEL MIGRATION]`. Use customer interview wording only with permission. Record how often the trigger occurs, what they do today, how long it takes, and the cost of making a wrong recommendation.
 
-1. **Hacker News (`news.ycombinator.com`):** Specifically "Show HN" posts with benchmarks, honest trade-offs, and open methodology.
-2. **Focused Engineering Discords & Slacks:** Latent Space Discord, AI Engineer / MLOps Community Slack, LangChain & LlamaIndex Discords, and YC Bookface/founder Slack channels.
-3. **Practitioner Newsletters & X Lists:** *Latent Space*, *Ben's Bites*, *The Pragmatic Engineer*, and FinOps/AI infra builders on X (e.g., Simon Willison, Swyx, Hamel Husain threads on model evals and inference cost).
+**Job to be done:** Help a team compare its present LLM workload with possible model, caching, batching, and routing choices before changing production traffic. The product should make assumptions visible; it is not a substitute for provider billing data or an evaluation suite.
 
-## Getting the First 100 Users in 30 Days ($0 Paid Budget)
+## Positioning and proof
 
-- **Days 1–7 (Direct Seeding & Tear-Downs):** Publish 3 public benchmarked "teardown" reports using TokenTrim's own shareable URLs (e.g., *"What a 40k-chat support bot + 200k-ticket tagger actually costs in Dec 2026"*) and post them in MLOps Community Slack and Latent Space Discord. Ask 10 peer founders directly to paste their stack and critique the inferred defaults. Target: **25 users**.
-- **Days 8–16 ("Show HN" + Interactive Thread):** Launch **"Show HN: TokenTrim – Deterministic LLM cost optimizer (AI only parses plain English, math is typed TS)"**. Engineers upvote tools that show their math and refuse to invent fake savings. Target: **+45 users**.
-- **Days 17–30 (OSS Repo + Micro-Integrations):** Open-source the deterministic pricing/tier JSON + cost engine as a lightweight npm/GitHub package (`MODEL_TIERS.md` + `PRICING_SOURCES.md` always earn GitHub stars and inbound links from engineering blogs). DM 20 companies hiring for "AI Engineer" on YC Work at a Startup with a 2-line customized audit. Target: **+30 users (100+ total)**.
+**Positioning statement:** For `[TARGET USER]` who needs to `[JOB]`, TokenTrim provides `[VERIFIED PRODUCT DIFFERENCE]`. Unlike `[CURRENT ALTERNATIVE]`, it `[EVIDENCE-BACKED DISTINCTION]`.
 
-## Meterline's Unfair Distribution Channel
+The initial trust proof should be the transparent calculation order, editable inferred inputs, linked official price sources, and a share report that omits contact details. Before making a savings claim, verify the rate card, cache/batch eligibility, quality constraint, and workload assumptions. Record `[PROOF LINK OR "NOT YET AVAILABLE"]`.
 
-**Anonymous Aggregated Invoice & Routing Benchmarks ("State of LLM Overpay"):** Because Meterline operates a live routing gateway across customer traffic, only Meterline observes *real production token distributions* (e.g., average prefix cacheability by task type, real fallback rates from small models to frontier models). Publishing quarterly anonymized routing telemetry—and feeding those empirical prefix/split priors directly into TokenTrim's defaults—gives TokenTrim accuracy no static pricing spreadsheet can copy.
+## Acquisition experiments
 
-## Good Week-1 Numbers
+Choose at most a few channels that match interview evidence. For each experiment, complete: audience `[WHO]`; message `[WHAT]`; channel `[WHERE]`; owner `[WHO]`; start/end `[DATES]`; cash/time cost `[REAL AMOUNT/HOURS]`; success measure `[EVENT AND THRESHOLD]`; result `[OBSERVED RESULT]`; next action `[DECISION]`.
 
-- **150+ unique visitors** from Show HN / Discord / X
-- **60+ generated reports** (40% visitor-to-report completion)
-- **12+ shared report URLs** copied or tweeted (`20%` viral share rate)
-- **8+ email captures**, including **2–3 high-savings leads (>$1,000/mo)** requesting a Meterline walkthrough.
+Candidate experiments to evaluate—not claims of planned or completed work—include a technical blog post showing reproducible calculations, direct product walkthroughs with engineering teams, a developer-community launch, and a partnership with a consultant or platform that sees LLM spend. Follow community rules and disclose affiliation. Do not manufacture endorsements or imply a provider partnership.
+
+## Funnel and launch plan
+
+Instrument landing visit → workload started → report calculated → report shared → qualified follow-up. For every stage, define an event, denominator, privacy policy, and baseline. Enter a real cohort size and date range before calculating conversion. A launch plan should name the responsible person, required asset, deadline, budget, and stop condition for each experiment.
+
+## Risks and learning agenda
+
+The key risks are unverified rate cards, weak correlation between capability labels and a customer's task, low willingness to share workload details, and an unclear path from free report to a paid Meterline service. For each, specify a test and an evidence threshold: `[RISK]`; `[TEST]`; `[PASS/FAIL RULE]`; `[RESULT DATE]`. After the first `[NUMBER]` real conversations, update the customer profile and channels based on observed behavior, including negative evidence.

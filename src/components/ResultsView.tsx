@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, Copy } from "lucide-react";
-import { CostReportSummary } from "@/lib/cost-engine";
+import { CostReportSummary } from "@/lib/costEngine";
 import { formatInr, formatInrExact, USD_TO_INR } from "@/lib/currency";
 import { QUALITY_LABELS, TASK_TYPE_LABELS } from "@/lib/models";
 import { LeverChart } from "./LeverChart";
@@ -16,6 +16,7 @@ interface ResultsViewProps {
 
 export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) {
   const [copied, setCopied] = useState(false);
+  const [shareUrl, setShareUrl] = useState(`/r/${reportId}`);
   const [email, setEmail] = useState("");
   const [companyName, setCompanyName] = useState("");
   const [role, setRole] = useState("");
@@ -26,10 +27,9 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
     message: string;
   } | null>(null);
 
-  const shareUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/r/${reportId}`
-      : `/r/${reportId}`;
+  useEffect(() => {
+    setShareUrl(`${window.location.origin}/r/${reportId}`);
+  }, [reportId]);
 
   async function handleCopy() {
     try {
@@ -46,7 +46,7 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
     setSubmitting(true);
     setLeadStatus(null);
     try {
-      const res = await fetch("/api/leads", {
+      const res = await fetch("/api/reports", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -58,18 +58,33 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
           alertOnly: summary.tierClassification === "already_efficient",
         }),
       });
-      const data = (await res.json()) as {
+      const responseText = await res.text();
+      let data: {
         error?: string;
         emailSent?: boolean;
-      };
+        reportUrl?: string;
+      } = {};
+      if (responseText) {
+        try {
+          data = JSON.parse(responseText) as typeof data;
+        } catch {
+          throw new Error(
+            `The server returned an invalid response (HTTP ${res.status}). Please try again.`
+          );
+        }
+      } else if (!res.ok) {
+        throw new Error(
+          `Could not save the report (HTTP ${res.status}). Please try again.`
+        );
+      }
       if (!res.ok) {
         throw new Error(data.error || "Could not save report.");
       }
       setLeadStatus({
         type: "success",
         message: data.emailSent
-          ? "Report saved and emailed to you."
-          : "Report saved. You can share the URL above anytime.",
+          ? `Report emailed to you. Public link: ${data.reportUrl ?? shareUrl}`
+          : `Report saved. Shareable link: ${data.reportUrl ?? shareUrl}`,
       });
       setEmail("");
     } catch (err) {
@@ -87,9 +102,9 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
   );
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
       {/* Header */}
-      <header className="mb-6 flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
+      <header className="mb-7 flex flex-col gap-3 border-b border-slate-200 pb-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
             <Link
@@ -112,14 +127,6 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
         </div>
 
         <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
-          <button
-            type="button"
-            onClick={handleCopy}
-            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 sm:min-h-0"
-          >
-            {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
-            {copied ? "Copied" : "Copy link"}
-          </button>
           <a
             href={`https://twitter.com/intent/tweet?text=${tweetText}&url=${encodeURIComponent(shareUrl)}`}
             target="_blank"
@@ -138,8 +145,21 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
       </header>
 
       {/* Headline Numbers */}
+      <section className="mb-5">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-800">
+          Optimization snapshot
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
+          Your LLM spend, made clearer.
+        </h1>
+        <p className="mt-2 text-sm text-slate-600">
+          Sequential estimates for {summary.lines.length} workload{" "}
+          {summary.lines.length === 1 ? "line" : "lines"}. Compare every model
+          and savings lever below.
+        </p>
+      </section>
       <section aria-label="Headline savings" className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm shadow-slate-900/[0.03] sm:p-5">
           <div className="text-xs font-medium text-slate-500">Current Monthly Spend</div>
           <div className="mt-1 font-mono text-2xl font-bold text-slate-900 tabular-nums sm:text-3xl">
             {formatInr(summary.currentMonthlySpend)}
@@ -150,7 +170,7 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+        <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/50 p-4 shadow-sm shadow-emerald-900/[0.03] sm:p-5">
           <div className="text-xs font-medium text-slate-500">Optimised Monthly Spend</div>
           <div className="mt-1 font-mono text-2xl font-bold text-emerald-700 tabular-nums sm:text-3xl">
             {formatInr(summary.optimisedMonthlySpend)}
@@ -161,7 +181,7 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
           </div>
         </div>
 
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 sm:p-5">
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm shadow-emerald-900/[0.04] sm:p-5">
           <div className="text-xs font-semibold text-emerald-800">Annual Savings</div>
           <div className="mt-1 font-mono text-2xl font-bold text-emerald-700 tabular-nums sm:text-3xl">
             {formatInr(summary.annualSelfServeSavings)}
@@ -173,6 +193,36 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
         </div>
       </section>
 
+      <section
+        aria-label="Public report link"
+        className="mb-6 flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-4"
+      >
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            Shareable report
+          </p>
+          <a
+            href={`/r/${reportId}`}
+            className="mt-0.5 block truncate text-sm font-medium text-emerald-800 underline decoration-emerald-300 underline-offset-2"
+          >
+            {shareUrl}
+          </a>
+        </div>
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+        >
+          {copied ? <Check aria-hidden="true" className="h-4 w-4 text-emerald-700" /> : <Copy aria-hidden="true" className="h-4 w-4" />}
+          {copied ? "Copied" : "Copy link"}
+        </button>
+      </section>
+
+      <p className="mb-6 rounded-lg border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs leading-relaxed text-amber-950">
+        Illustrative estimate only: model prices, cache/batch terms, and the 20%
+        committed-capacity discount are assumptions pending verification.
+      </p>
+
       {/* Tier-based Callout */}
       {summary.tierClassification === "high_savings" && (
         <section className="mb-6 flex flex-col gap-3 rounded-xl bg-slate-900 p-4 text-white sm:flex-row sm:items-center sm:justify-between sm:p-5">
@@ -181,7 +231,7 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
               High-savings workload ({formatInr(summary.monthlyTotalWithMeterlineSavings)}/mo total opportunity)
             </div>
             <p className="mt-1 text-xs text-slate-300">
-              Meterline committed capacity adds another {formatInr(summary.leverBreakdown.meterline)}/mo (flat 20% off optimised spend) via a single routing gateway.
+              Meterline committed capacity adds another {formatInr(summary.leverBreakdown.committedCapacity ?? summary.leverBreakdown.meterline ?? 0)}/mo (assumed flat 20% off optimised spend) via a single routing gateway.
             </p>
           </div>
           <a
@@ -200,7 +250,7 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
       )}
 
       {/* Lever Contribution Chart */}
-      <section className="mb-6 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+      <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-900/[0.03] sm:p-6">
         <h2 className="mb-3 text-base font-bold text-slate-900">
           Savings by Lever (Sequential, No Double-Counting)
         </h2>
@@ -282,6 +332,18 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
                     </span>
                   </div>
                   <p className="mt-1.5 text-xs text-slate-600">{opt.tradeoffNote}</p>
+                  <a
+                    href={opt.model.pricingUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-2 inline-flex text-xs font-medium text-slate-600 underline underline-offset-2"
+                  >
+                    {opt.model.pricingStatus === "verified"
+                      ? `Pricing source · checked ${opt.model.pricingCheckedDate}`
+                      : opt.model.pricingStatus === "retired"
+                        ? "Historical pricing · model retired"
+                        : "Pricing source · verification needed"}
+                  </a>
                 </div>
               ))}
             </div>
@@ -292,7 +354,7 @@ export function ResultsView({ reportId, summary, createdAt }: ResultsViewProps) 
       {/* Lead Capture */}
       <section
         id="save-report"
-        className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5"
+        className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-900/[0.03] sm:p-6"
       >
         <h2 className="text-base font-bold text-slate-900">
           {summary.tierClassification === "already_efficient"

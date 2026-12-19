@@ -1,1 +1,1 @@
-export const MAX_INTAKE_INPUT_CHARS = 1200;
+export const MAX_INTAKE_INPUT_CHARS = 1000;

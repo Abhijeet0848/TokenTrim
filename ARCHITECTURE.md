@@ -1,56 +1,61 @@
 # Architecture
 
-## System Diagram
+## System diagram
 
 ```mermaid
 flowchart TD
-  U[Visitor Browser] -->|1. Plain-English text| API_I[POST /api/intake]
-  API_I -->|Atomic Supabase rate limit + reserved $5/day cap| GUARD[Abuse & Budget Guard]
-  GUARD -->|Valid & under cap| GEM[Gemini 3.1 Flash-Lite JSON Schema]
-  GEM -->|Validated WorkloadLine[]| U
-  GUARD -->|Disabled / Cap hit / Error| FB[Fallback to Manual Editor]
-  FB --> U
-
-  U -->|2. Review & edit lines - persisted in localStorage| API_R[POST /api/reports]
-  API_R -->|Zod validation| ENG[Deterministic Cost Engine]
-  ENG -->|Model Tiers & Rate Cards| API_R
-  API_R -->|Store public-safe snapshot| DB[(Supabase Postgres / Local Store)]
-  API_R -->|Return /r/:id| U
-
-  U -->|3. View /r/:id + dynamic OG preview| SSR[Next.js SSR /r/:id + opengraph-image.tsx]
-  SSR --> DB
-
-  U -->|4. Optional Email / Lead Form| API_L[POST /api/leads]
-  API_L -->|Rate limit + Zod| DB
-  API_L -->|Transactional email| RES[Resend API]
+  Visitor[Visitor browser] --> Intake[Optional plain-English intake]
+  Intake --> APII[POST /api/intake]
+  APII --> Guard[Input validation, IP limit, daily spend guard]
+  Guard --> Gemini[Gemini structured-output request]
+  Gemini --> Zod[Zod validation and normalization]
+  Zod --> Review[Editable workload form with inferred-field markers]
+  Guard -->|Unavailable, invalid, timed out, or over budget| Manual[Manual workload form]
+  Zod --> Review
+  Manual --> Review
+  Review --> Local[Browser localStorage draft]
+  Review --> ReportAPI[POST /api/reports]
+  ReportAPI --> Engine[Deterministic TypeScript cost engine]
+  Engine --> Models[Model catalog and assumptions]
+  ReportAPI --> PublicDB[(Public-safe report record)]
+  ReportAPI --> PublicPage[Public /r/id page and OG image]
+  PublicDB --> PublicPage
+  PublicPage --> Lead[Optional lead form]
+  Lead --> PrivateDB[(Private lead record)]
+  Lead --> Email[Resend transactional email]
 ```
 
-## Data Flow: Plain-English Input to Final Report
+## Data flow: plain-English input to report
 
-1. **Intake (Optional AI):** The visitor types a freeform description (<= 1,200 chars) on `/` and clicks *Extract Workload Fields*. `/api/intake` checks IP rate limits and the daily spend cap, calls Gemini 3.1 Flash-Lite with `responseMimeType: "application/json"`, validates the response against `intakeResponseSchema`, snaps any unknown model IDs to valid catalog entries, and returns `WorkloadLine[]` with `inferredFields` tagged.
-2. **Human Review & Local Persistence:** The extracted lines populate `WorkloadBuilder`, which displays yellow `Inferred` badges and saves state automatically to `localStorage` (`tokentrim_workload_v1`). If AI intake fails, times out (15s), or is turned off, the user edits the exact same manual form seamlessly.
-3. **Deterministic Cost Calculation:** Clicking *See My Cost Breakdown* sends `lines` to `POST /api/reports`. The server validates inputs with `workloadInputArraySchema` and runs `calculateWorkloadReport()` in `src/lib/cost-engine.ts` — 100% deterministic TypeScript with zero AI calls.
-4. **Public Shareable Report:** `savePublicReport()` writes only the anonymous `workloadLines` and `summary` to Supabase (`reports` table) under a random 8-char URL-safe ID, then redirects to `/r/[id]`.
-5. **Dynamic OG & Lead Capture:** `/r/[id]` renders SSR metadata plus a dynamic 1200x630 PNG via `src/app/r/[id]/opengraph-image.tsx`. After seeing results, the visitor can enter their email (plus optional company, role, spend band) via `POST /api/leads`, which writes to the private `leads` table and triggers a transactional email via Resend.
+1. **Input:** A visitor describes one or more LLM workloads, or enters them manually. AI intake is optional.
+2. **Extraction and review:** `POST /api/intake` validates request length and limits, calls Gemini with a structured-output schema, validates the response with Zod, and marks inferred fields. Failures return a manual-form fallback.
+3. **Calculation:** `POST /api/reports` validates workload fields and model/provider pairs, then calls the deterministic `calculateWorkloadReport()` engine. No LLM is used in cost calculations.
+4. **Persistence:** The public report stores workload lines and computed results. Contact details are stored separately in the private lead table linked by report ID. Local development can use a JSON store.
+5. **Sharing:** `/r/[id]` reads only public-safe report fields for page content, metadata, and the dynamic Open Graph image. The report intentionally contains workload information; do not share sensitive prompts or proprietary data.
+6. **Lead follow-up:** After results, an optional lead submission is validated, stored privately, and emailed a share link. Email delivery and service configuration must be tested in the deployment environment.
 
-## Stack Choice Justification
+## Stack rationale
 
-- **Next.js (App Router) + TypeScript:** Gives us server-side API routes (keeping `GEMINI_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `RESEND_API_KEY` completely out of the client bundle), SSR for shareable `/r/[id]` pages so social crawlers read meta tags immediately, and built-in `next/og` (`ImageResponse`) for dynamic Open Graph cards without spinning up a separate image service.
-- **Tailwind CSS + Pure SVG/CSS Charts:** Keeps the client JavaScript bundle minimal so mobile Lighthouse Performance stays >= 85 while delivering crisp responsive typography and tabular monospace numbers.
-- **Supabase Postgres + Resend:** Zero-ops managed Postgres with Row Level Security locking out anonymous reads/writes (only server routes with the service role access `leads`), paired with Resend's simple transactional email API and generous free tier. Includes a local JSON file adapter in dev so the app runs cleanly without external secrets.
+- **Next.js App Router and TypeScript:** Server routes keep provider credentials off the client; the report route supports server-rendered share metadata and an on-demand Open Graph image.
+- **React and Tailwind CSS:** Existing components support the editable workload form and responsive result presentation.
+- **Zod:** Shared schemas validate workload input and structured AI output at runtime.
+- **Supabase Postgres:** Production persistence and atomic shared rate/budget guards; local development has a JSON persistence fallback.
+- **Gemini and Resend:** Gemini is limited to optional structured extraction; Resend is used for transactional report email. Both require server-side secrets.
+- **Testing:** Node’s built-in test runner remains for existing tests, and Vitest runs the dedicated `tests/` suite. CI executes both through `npm test`.
 
-## Bounding LLM Cost and Latency
+## LLM cost and latency bounds
 
-1. **Strict Input Cap:** `MAX_INTAKE_INPUT_CHARS = 1200` (~350 input tokens max).
-2. **Strict Output Cap:** `maxOutputTokens: 1500` on `gemini-3.1-flash-lite` (~$0.0005–$0.002 per request).
-3. **Per-IP Rate Limit:** Intake (12), report creation (25), and lead capture (5) requests per 15-minute window are enforced by atomic Supabase RPCs in production; local development uses in-memory limits.
-4. **Hard Daily Budget Circuit Breaker:** Production atomically reserves `$0.005` for each outbound Gemini attempt in a UTC-dated Supabase row before sending it. Reservations are never released, so concurrent serverless instances cannot exceed the configured daily reservation limit (hard-capped at `$5`); when the cap is reached, the route returns `503 fallbackToManual: true`. Only the two documented Flash-Lite model IDs are allowed by the guard. Local development uses an in-memory equivalent.
-5. **Bounded Latency:** One 15-second deadline covers both the primary model and fallback. The SDK receives an abort signal when the deadline expires; the provider may still charge for work already accepted.
+- Intake text limit: **1,000 characters**.
+- Intake rate limit: **10 requests per IP per hour**.
+- Structured response maximum: **1,500 output tokens per provider attempt**.
+- Deadline: **10 seconds total** across the primary and fallback request attempts.
+- Daily estimated-spend guard: **$5 maximum**. Reservations use token estimates and guard prices; this is a limit on the app’s estimate, not a guarantee of upstream billing.
+- A timeout or invalid output returns a manual-form fallback. An upstream provider may still charge for work accepted before cancellation.
 
-## Scaling to 10,000 Reports per Day
+## Scaling plan for 10,000 reports/day
 
-At 10,000 reports/day (~7 req/min average, ~50 req/min peak), three bottlenecks in the current MVP would need upgrades:
+Ten thousand reports per day averages about **7 reports per minute**; actual peak traffic must be measured before sizing infrastructure. First, load-test report creation, public report reads, rate-limit RPCs, and OG generation with representative payloads. Record `[measured peak requests/second]`, `[p95 latency]`, `[database connections]`, and `[error rate]` before choosing capacity.
 
-1. **Distributed Rate Limiting & Spend Counter:** The production MVP already uses atomic Supabase RPCs for globally shared per-IP windows and daily intake reservations. At higher throughput, move these hot counters to **Upstash Redis** atomic `INCR`/`EXPIRE` operations and retain the same fail-closed budget invariant.
-2. **Database Connection & Caching:** Enable Supabase connection pooling (Supavisor) and add `Cache-Control: public, s-maxage=3600, stale-while-revalidate=86400` on `/r/[id]` and `/r/[id]/opengraph-image` since saved reports are immutable snapshots—offloading 95%+ of repeated viral link clicks to Vercel's CDN.
-3. **Async Email Queue:** Move Resend email dispatch off the `/api/leads` critical path into a lightweight background queue (e.g., Upstash QStash or Vercel `waitUntil`) so lead form submission responds in <100ms even if the email provider spikes in latency.
+Keep report writes small and indexed by public ID; use Supabase connection pooling and inspect query latency. Cache immutable public report responses and OG images at the CDN, while ensuring cache keys never include private lead data. Monitor storage growth, index/query plans, RPC contention, and email-provider failures.
+
+If Postgres counters become a measured bottleneck, move rate-limit and budget reservations to an atomic shared store such as Redis without weakening the global daily cap. Move email delivery to a durable queue if it affects request latency. Add horizontal application capacity only after load tests identify the application tier as the constraint. Define alert thresholds and a rollback plan from observed production baselines rather than guessed thresholds.

@@ -100,28 +100,37 @@ export function canSpendOnIntake(estimatedWorstCaseUsd = 0.005): {
   };
 }
 
-export async function reserveIntakeBudget(): Promise<{
+export async function reserveIntakeBudget(
+  reservationUsd = INTAKE_BUDGET_RESERVATION_USD
+): Promise<{
   allowed: boolean;
   reservedUsd: number;
   limitUsd: number;
 }> {
+  if (!Number.isFinite(reservationUsd) || reservationUsd <= 0) {
+    throw new RangeError("Intake budget reservation must be a positive finite amount.");
+  }
+
+  const reservationMicros = Math.ceil(reservationUsd * 1_000_000);
+  const normalizedReservationUsd = reservationMicros / 1_000_000;
   const limitUsd = getDailyBudgetLimitUsd();
   if (process.env.NODE_ENV === "production") {
     const reservation = await reserveDistributedIntakeBudget(
-      INTAKE_BUDGET_RESERVATION_USD,
+      normalizedReservationUsd,
       limitUsd
     );
     return { ...reservation, limitUsd };
   }
 
   resetIfNewDay();
-  const allowed =
-    spendState.spentUsd + INTAKE_BUDGET_RESERVATION_USD <= limitUsd;
+  const spentMicros = Math.round(spendState.spentUsd * 1_000_000);
+  const limitMicros = Math.floor(limitUsd * 1_000_000);
+  const allowed = spentMicros + reservationMicros <= limitMicros;
   if (allowed) {
-    spendState.spentUsd += INTAKE_BUDGET_RESERVATION_USD;
+    spendState.spentUsd = (spentMicros + reservationMicros) / 1_000_000;
     spendState.callCount += 1;
   }
-  return { allowed, reservedUsd: spendState.spentUsd, limitUsd };
+  return { allowed, reservedUsd: normalizedReservationUsd, limitUsd };
 }
 
 function firstForwardedIp(value: string | null): string | null {

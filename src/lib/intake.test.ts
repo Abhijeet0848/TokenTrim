@@ -7,6 +7,7 @@ import {
   reserveIntakeBudget,
 } from "./abuse-protection";
 import { validateAndNormalizeIntakeJson } from "./intake";
+import { estimateIntakeReservationUsd, MAX_INTAKE_INPUT_CHARS } from "./rateLimit";
 
 describe("LLM Intake Validation & Abuse Protection", () => {
   beforeEach(() => {
@@ -25,10 +26,10 @@ describe("LLM Intake Validation & Abuse Protection", () => {
           "avgInputTokens": 2000,
           "avgOutputTokens": 350,
           "taskType": "chat",
-          "qualityRequirement": "good_enough",
-          "repeatedPrefixPct": 60,
-          "batchablePct": 0,
-          "inferredFields": ["avgInputTokens", "avgOutputTokens", "repeatedPrefixPct"]
+          "qualityRequirement": "good enough is fine",
+          "repeatedPrefixShare": 0.6,
+          "batchableShare": 0,
+          "inferredFields": ["avgInputTokens", "avgOutputTokens", "repeatedPrefixShare"]
         }
       ],
       "notes": "Inferred typical support chat token lengths."
@@ -54,14 +55,43 @@ describe("LLM Intake Validation & Abuse Protection", () => {
           avgInputTokens: 1000,
           avgOutputTokens: 100,
           taskType: "chat",
-          qualityRequirement: "good_enough",
-          repeatedPrefixPct: 50,
-          batchablePct: 0,
+          qualityRequirement: "good enough is fine",
+          repeatedPrefixShare: 0.5,
+          batchableShare: 0,
           inferredFields: [],
         },
       ],
     });
     assert.throws(() => validateAndNormalizeIntakeJson(badSchema));
+  });
+
+  it("uses a strict schema and tracks inferred field names", () => {
+    const line = {
+      label: "Support",
+      provider: "openai",
+      modelId: "gpt-6.3-astra",
+      requestsPerMonth: 1000,
+      avgInputTokens: 100,
+      avgOutputTokens: 20,
+      taskType: "chat",
+      qualityRequirement: "good enough is fine",
+      repeatedPrefixShare: 0.2,
+      batchableShare: 0,
+      inferredFields: [],
+    };
+    const unexpectedKey = JSON.stringify({
+      lines: [
+        {
+          ...line,
+          unexpected: true,
+        },
+      ],
+    });
+    const invalidInferredField = JSON.stringify({
+      lines: [{ ...line, inferredFields: ["notAWorkloadField"] }],
+    });
+    assert.throws(() => validateAndNormalizeIntakeJson(unexpectedKey));
+    assert.throws(() => validateAndNormalizeIntakeJson(invalidInferredField));
   });
 
   it("snaps hallucinated model IDs to the provider default and marks modelId as inferred", () => {
@@ -74,10 +104,10 @@ describe("LLM Intake Validation & Abuse Protection", () => {
           requestsPerMonth: 100000,
           avgInputTokens: 500,
           avgOutputTokens: 30,
-          taskType: "classification",
-          qualityRequirement: "cheapest",
-          repeatedPrefixPct: 20,
-          batchablePct: 100,
+          taskType: "classification/extraction",
+          qualityRequirement: "cheapest that works",
+          repeatedPrefixShare: 0.2,
+          batchableShare: 1,
           inferredFields: [],
         },
       ],
@@ -102,10 +132,38 @@ describe("LLM Intake Validation & Abuse Protection", () => {
     assert.ok(canSpendOnIntake().limitUsd <= 5);
   });
 
+  it("limits intake to 10 requests per IP per hour", () => {
+    for (let i = 0; i < 10; i++) {
+      assert.equal(
+        checkRateLimit("hourly-intake", "5.6.7.8", 10, 60 * 60 * 1000).allowed,
+        true
+      );
+    }
+    assert.equal(
+      checkRateLimit("hourly-intake", "5.6.7.8", 10, 60 * 60 * 1000).allowed,
+      false
+    );
+  });
+
+  it("estimates reservations from input and maximum output token counts", () => {
+    assert.equal(MAX_INTAKE_INPUT_CHARS, 1000);
+    const small = estimateIntakeReservationUsd("short", "system", 100);
+    const larger = estimateIntakeReservationUsd("x".repeat(1000), "system", 1500);
+    assert.ok(small >= 0.005);
+    assert.ok(larger > small);
+  });
+
   it("reserves the per-call maximum before consuming the daily budget", async () => {
     const first = await reserveIntakeBudget();
     assert.equal(first.allowed, true);
     assert.equal(first.reservedUsd, 0.005);
     assert.equal(first.limitUsd, 5);
+  });
+
+  it("reserves the caller's estimated cost without crossing the daily cap", async () => {
+    const reserved = await reserveIntakeBudget(0.25);
+    assert.equal(reserved.allowed, true);
+    assert.equal(reserved.reservedUsd, 0.25);
+    assert.equal(canSpendOnIntake(0.005).spentUsd, 0.25);
   });
 });

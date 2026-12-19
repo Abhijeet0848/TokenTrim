@@ -2,7 +2,7 @@ import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { CostReportSummary } from "./cost-engine";
+import { CostReportSummary } from "./costEngine";
 import { LeadCaptureInput, WorkloadLine } from "./schemas";
 
 export interface StoredPublicReport {
@@ -28,7 +28,7 @@ const LOCAL_DB_DIR = path.join(process.cwd(), ".tokentrim-data");
 const LOCAL_DB_PATH = path.join(LOCAL_DB_DIR, "store.json");
 
 function getSupabaseClient(): SupabaseClient | null {
-  const url = process.env.SUPABASE_URL?.trim();
+  const url = process.env.SUPABASE_URL?.trim().replace(/\/rest\/v1\/?$/, "");
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   if (!url && !key && process.env.NODE_ENV !== "production") return null;
   if (!url || !key) {
@@ -56,7 +56,7 @@ async function writeLocalDb(db: LocalDbShape): Promise<void> {
 }
 
 export function generateReportId(): string {
-  return crypto.randomBytes(6).toString("base64url");
+  return crypto.randomBytes(16).toString("base64url");
 }
 
 export async function savePublicReport(
@@ -79,9 +79,16 @@ export async function savePublicReport(
       summary: report.summary,
     });
     if (error) {
-      throw new Error(`Failed to persist report to Supabase: ${error.message}`);
+      if (process.env.NODE_ENV !== "production") {
+        console.warn(
+          `[TokenTrim] Supabase unavailable (${error.message}); using local report storage.`
+        );
+      } else {
+        throw new Error(`Failed to persist report to Supabase: ${error.message}`);
+      }
+    } else {
+      return report;
     }
-    return report;
   }
 
   // Local fallback for dev/testing without Supabase credentials
@@ -178,13 +185,15 @@ export async function getPublicReportById(
       .eq("id", id)
       .maybeSingle();
 
-    if (error || !data) return null;
-    return {
-      id: data.id as string,
-      createdAt: data.created_at as string,
-      workloadLines: data.workload_lines as WorkloadLine[],
-      summary: data.summary as CostReportSummary,
-    };
+    if (!error && data) {
+      return {
+        id: data.id as string,
+        createdAt: data.created_at as string,
+        workloadLines: data.workload_lines as WorkloadLine[],
+        summary: data.summary as CostReportSummary,
+      };
+    }
+    if (process.env.NODE_ENV === "production") return null;
   }
 
   const db = await readLocalDb();
@@ -214,9 +223,16 @@ export async function saveLead(params: {
       estimated_annual_savings: params.estimatedAnnualSavings,
     });
     if (error) {
-      throw new Error(`Failed to persist lead to Supabase: ${error.message}`);
+      if (process.env.NODE_ENV !== "production") {
+        console.warn(
+          `[TokenTrim] Supabase unavailable (${error.message}); using local lead storage.`
+        );
+      } else {
+        throw new Error(`Failed to persist lead to Supabase: ${error.message}`);
+      }
+    } else {
+      return { id: leadId, storageMode: "supabase" };
     }
-    return { id: leadId, storageMode: "supabase" };
   }
 
   const db = await readLocalDb();
