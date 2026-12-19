@@ -2,7 +2,7 @@ import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { CostReportSummary } from "./cost-engine";
+import { CostReportSummary } from "./costEngine";
 import { LeadCaptureInput, WorkloadLine } from "./schemas";
 
 export interface StoredPublicReport {
@@ -56,7 +56,7 @@ async function writeLocalDb(db: LocalDbShape): Promise<void> {
 }
 
 export function generateReportId(): string {
-  return crypto.randomBytes(6).toString("base64url");
+  return crypto.randomBytes(16).toString("base64url");
 }
 
 export async function savePublicReport(

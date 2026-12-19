@@ -2,13 +2,18 @@ import { GoogleGenAI, Type } from "@google/genai";
 import { NextRequest, NextResponse } from "next/server";
 import {
   enforceRateLimit,
+  estimateIntakeReservationUsd,
   getClientIp,
   MAX_INTAKE_INPUT_CHARS,
   reserveIntakeBudget,
-} from "@/lib/abuse-protection";
+} from "@/lib/rateLimit";
 import { INTAKE_SYSTEM_PROMPT, validateAndNormalizeIntakeJson } from "@/lib/intake";
+import { INFERRED_WORKLOAD_FIELDS } from "@/types/workload";
 
-const GEMINI_TIMEOUT_MS = 15000;
+const GEMINI_TIMEOUT_MS = 10_000;
+const MAX_OUTPUT_TOKENS = 1500;
+const INTAKE_RATE_LIMIT = 10;
+const INTAKE_RATE_WINDOW_MS = 60 * 60 * 1000;
 const DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite";
 const FALLBACK_GEMINI_MODEL = "gemini-flash-lite-latest";
 const SUPPORTED_GEMINI_MODELS = new Set([
@@ -27,7 +32,7 @@ const GEMINI_RESPONSE_SCHEMA = {
           label: { type: Type.STRING },
           provider: {
             type: Type.STRING,
-            enum: ["openai", "anthropic", "google", "mistral", "deepseek", "together"],
+            enum: ["openai", "anthropic", "google", "mistral", "deepseek", "openrouter"],
           },
           modelId: { type: Type.STRING },
           requestsPerMonth: { type: Type.NUMBER },
@@ -35,17 +40,31 @@ const GEMINI_RESPONSE_SCHEMA = {
           avgOutputTokens: { type: Type.NUMBER },
           taskType: {
             type: Type.STRING,
-            enum: ["chat", "classification", "summarisation", "codegen", "rag", "agentic"],
+            enum: [
+              "chat",
+              "classification/extraction",
+              "summarisation",
+              "code generation",
+              "RAG/Q&A",
+              "agentic/multi-step",
+            ],
           },
           qualityRequirement: {
             type: Type.STRING,
-            enum: ["frontier", "good_enough", "cheapest"],
+            enum: [
+              "must stay frontier",
+              "good enough is fine",
+              "cheapest that works",
+            ],
           },
-          repeatedPrefixPct: { type: Type.NUMBER },
-          batchablePct: { type: Type.NUMBER },
+          repeatedPrefixShare: { type: Type.NUMBER },
+          batchableShare: { type: Type.NUMBER },
           inferredFields: {
             type: Type.ARRAY,
-            items: { type: Type.STRING },
+            items: {
+              type: Type.STRING,
+              enum: [...INFERRED_WORKLOAD_FIELDS],
+            },
           },
         },
         required: [
@@ -57,8 +76,8 @@ const GEMINI_RESPONSE_SCHEMA = {
           "avgOutputTokens",
           "taskType",
           "qualityRequirement",
-          "repeatedPrefixPct",
-          "batchablePct",
+          "repeatedPrefixShare",
+          "batchableShare",
           "inferredFields",
         ],
       },
@@ -69,10 +88,46 @@ const GEMINI_RESPONSE_SCHEMA = {
 };
 
 export async function POST(req: NextRequest) {
+  const aiEnabled = process.env.AI_INTAKE_ENABLED !== "false";
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!aiEnabled || !apiKey) {
+    return NextResponse.json(
+      {
+        ok: false,
+        fallbackToManual: true,
+        error: !aiEnabled
+          ? "Plain-English AI intake is disabled. Fill in the manual workload builder below."
+          : "Plain-English AI intake needs GEMINI_API_KEY on the server. Add it to the server environment, or use the manual workload builder.",
+      },
+      { status: 503 }
+    );
+  }
+
   const ip = getClientIp(req.headers);
 
-  // Per-IP rate limit: 12 requests per 15 minutes
-  const rate = await enforceRateLimit("intake", ip, 12, 15 * 60 * 1000);
+  let rate: Awaited<ReturnType<typeof enforceRateLimit>>;
+  try {
+    rate = await enforceRateLimit(
+      "intake",
+      ip,
+      INTAKE_RATE_LIMIT,
+      INTAKE_RATE_WINDOW_MS
+    );
+  } catch (err) {
+    console.error("[TokenTrim intake] rate limit check failed:", err);
+    return NextResponse.json(
+      {
+        ok: false,
+        fallbackToManual: true,
+        error:
+          process.env.NODE_ENV === "production"
+            ? "Production AI intake needs configured Supabase shared rate-limit and daily-budget storage. Configure SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, and the rate-limit RPC migrations; the manual form is available now."
+            : "AI intake rate limiting is temporarily unavailable. Use the manual workload form.",
+      },
+      { status: 503 }
+    );
+  }
+
   if (!rate.allowed) {
     return NextResponse.json(
       {
@@ -110,26 +165,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         ok: false,
-        fallbackToManual: false,
-        error: `Description is too long (max ${MAX_INTAKE_INPUT_CHARS} characters).`,
+        fallbackToManual: true,
+        error: `Description exceeds ${MAX_INTAKE_INPUT_CHARS} characters. Use the manual workload form instead.`,
       },
       { status: 400 }
-    );
-  }
-
-  // Feature flag & key check (tool must still work with AI turned off)
-  const aiEnabled = process.env.AI_INTAKE_ENABLED !== "false";
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-
-  if (!aiEnabled || !apiKey) {
-    return NextResponse.json(
-      {
-        ok: false,
-        fallbackToManual: true,
-        error:
-          "Plain-English AI intake is currently disabled or unconfigured. Fill in the manual workload builder below.",
-      },
-      { status: 503 }
     );
   }
 
@@ -149,6 +188,7 @@ export async function POST(req: NextRequest) {
     primaryModel === FALLBACK_GEMINI_MODEL
       ? [primaryModel]
       : [primaryModel, FALLBACK_GEMINI_MODEL];
+  const contents = `Workload description:\n"""\n${description}\n"""`;
 
   try {
     const ai = new GoogleGenAI({ apiKey });
@@ -158,9 +198,21 @@ export async function POST(req: NextRequest) {
     let lastErr: unknown = null;
 
     for (const modelName of candidateModels) {
+      let remainingMs = deadline - Date.now();
+      if (remainingMs <= 0) {
+        lastErr = new Error("AI intake timed out");
+        break;
+      }
+
       let budget: Awaited<ReturnType<typeof reserveIntakeBudget>>;
       try {
-        budget = await reserveIntakeBudget();
+        budget = await reserveIntakeBudget(
+          estimateIntakeReservationUsd(
+            contents,
+            INTAKE_SYSTEM_PROMPT,
+            MAX_OUTPUT_TOKENS
+          )
+        );
       } catch (err) {
         console.error("[TokenTrim intake] budget reservation failed:", err);
         return NextResponse.json(
@@ -179,13 +231,13 @@ export async function POST(req: NextRequest) {
             ok: false,
             fallbackToManual: true,
             error:
-              "Today's AI intake budget cap has been reached. Use the manual workload builder below — all cost calculations run locally without AI.",
+              "Today's estimated AI intake spend cap of $5 has been reached. Use the manual workload builder below — all cost calculations run locally without AI.",
           },
-          { status: 503 }
+          { status: 429 }
         );
       }
 
-      const remainingMs = deadline - Date.now();
+      remainingMs = deadline - Date.now();
       if (remainingMs <= 0) {
         lastErr = new Error("AI intake timed out");
         break;
@@ -196,12 +248,12 @@ export async function POST(req: NextRequest) {
       try {
         response = await ai.models.generateContent({
           model: modelName,
-          contents: `Workload description:\n"""\n${description}\n"""`,
+          contents,
           config: {
             abortSignal: controller.signal,
             systemInstruction: INTAKE_SYSTEM_PROMPT,
             temperature: 0.1,
-            maxOutputTokens: 1500,
+            maxOutputTokens: MAX_OUTPUT_TOKENS,
             responseMimeType: "application/json",
             responseSchema: GEMINI_RESPONSE_SCHEMA,
           },

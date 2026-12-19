@@ -1,15 +1,12 @@
-# Prompts & Output Schema
+# Prompts and Output Schema
 
-TokenTrim uses an LLM in **exactly one place**: `POST /api/intake` (`src/app/api/intake/route.ts`), which converts a user's plain-English workload description into structured JSON workload lines for human review before any cost calculation runs.
+## Purpose and bounds
 
-## Model & Configuration
+The optional intake prompt converts plain-English workload descriptions into editable structured fields. The cost engine does not call an LLM. Intake is server-side, uses structured output, has a 1,000-character input cap, a 1,500-token output cap, a 10-second shared deadline, per-IP rate limiting, and a daily estimated-spend guard. Replace the prompt below only alongside corresponding schema and test updates.
 
-- **Model:** `gemini-3.1-flash-lite` (with automatic fallback to `gemini-flash-lite-latest`; `GEMINI_MODEL` may select only one of these two budget-guarded IDs)
-- **Temperature:** `0.1` (near-deterministic extraction)
-- **Max Output Tokens:** `1500`
-- **Structured Output Mode:** `responseMimeType: "application/json"` with `responseSchema` enforced at the Gemini API level, followed by strict `zod` validation (`intakeResponseSchema` in `src/lib/schemas.ts`).
+## Exact system prompt
 
-## Full System Prompt (`src/lib/intake.ts`)
+Source: `src/lib/intake.ts` (`INTAKE_SYSTEM_PROMPT`).
 
 ```text
 You are a workload parser for TokenTrim, an LLM API cost optimizer.
@@ -21,17 +18,17 @@ Rules:
 3. Map user model descriptions to the closest exact modelId from this catalog:
    - openai: "gpt-6.3-astra" (flagship / GPT-4 / GPT-5 / GPT-6 flagship class), "gpt-6.2-sol" (mid-tier / GPT-4o / Sol class), "gpt-6-luna" (small / mini / nano / Luna class)
    - anthropic: "claude-opus-5.5" (Opus flagship), "claude-sonnet-5.5" (Sonnet mid-tier), "claude-haiku-5.5" (Haiku small)
-   - google: "gemini-4-carbon" (Gemini Pro / Carbon flagship), "gemini-4-hydrogen" (Gemini Flash / Hydrogen mid-tier), "gemini-3.5-flash-lite" (Flash-Lite small)
+   - google: "gemini-4-carbon" (Gemini Pro / Carbon flagship), "gemini-4-hydrogen" (Gemini Flash / Hydrogen mid-tier), "gemini-3.1-flash-lite" (Flash-Lite small)
    - mistral: "mistral-large-4", "mistral-small-4", "ministral-3-3b"
-   - deepseek: "deepseek-v4-pro", "deepseek-r1", "deepseek-flash"
-   - together: "llama-3.3-70b-turbo", "llama-3.1-8b-turbo", "llama-3.2-3b-turbo"
-4. Task types allowed: "chat", "classification", "summarisation", "codegen", "rag", "agentic".
-5. Quality requirements allowed: "frontier", "good_enough", "cheapest".
-   - Default to "good_enough" for general chat/RAG/summarisation unless user insists on top quality ("frontier") or cost ("cheapest").
-   - Default to "cheapest" for high-volume classification/tagging unless user specifies frontier.
+   - deepseek: "deepseek-v4-pro", "deepseek-flash"
+   - openrouter: "meta-llama/llama-4-maverick", "meta-llama/llama-3.3-70b-instruct", "meta-llama/llama-3.1-8b-instruct"
+4. Task types allowed: "chat", "classification/extraction", "summarisation", "code generation", "RAG/Q&A", "agentic/multi-step".
+5. Quality requirements allowed: "must stay frontier", "good enough is fine", "cheapest that works".
+   - Default to "good enough is fine" for general chat/RAG/summarisation unless user insists on top quality ("must stay frontier") or cost ("cheapest that works").
+   - Default to "cheapest that works" for high-volume classification/tagging unless user specifies frontier.
 6. Estimation defaults when omitted (MUST add those field names to "inferredFields"):
-   - "long system prompt" or RAG context -> repeatedPrefixPct: 60 (normal chat without mention -> 25).
-   - "nightly", "offline", "async", "batch", or "digest" -> batchablePct: 100 (real-time interactive -> 0).
+   - "long system prompt" or RAG context -> repeatedPrefixShare: 0.6 (normal chat without mention -> 0.25).
+   - "nightly", "offline", "async", "batch", or "digest" -> batchableShare: 1 (real-time interactive -> 0).
    - Chat avgInputTokens ~1800, avgOutputTokens ~350.
    - Classification/tagging avgInputTokens ~600, avgOutputTokens ~40.
    - Summarisation avgInputTokens ~3500, avgOutputTokens ~400.
@@ -41,47 +38,101 @@ Rules:
 7. Whenever you estimate or assume a value not explicitly stated by the user, include that exact field name in "inferredFields".
 ```
 
-## User Prompt Template
+## JSON output schema
 
-```text
-Workload description:
-"""
-{userDescription}
-"""
+The API requests a JSON object with `lines` and optional `notes`. Each line must contain the following fields; the server additionally applies the strict Zod bounds below.
+
+```json
+{
+  "type": "object",
+  "required": ["lines"],
+  "properties": {
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "label",
+          "provider",
+          "modelId",
+          "requestsPerMonth",
+          "avgInputTokens",
+          "avgOutputTokens",
+          "taskType",
+          "qualityRequirement",
+          "repeatedPrefixShare",
+          "batchableShare",
+          "inferredFields"
+        ],
+        "properties": {
+          "label": { "type": "string" },
+          "provider": {
+            "type": "string",
+            "enum": ["openai", "anthropic", "google", "mistral", "deepseek", "openrouter"]
+          },
+          "modelId": { "type": "string" },
+          "requestsPerMonth": { "type": "number" },
+          "avgInputTokens": { "type": "number" },
+          "avgOutputTokens": { "type": "number" },
+          "taskType": {
+            "type": "string",
+            "enum": [
+              "chat",
+              "classification/extraction",
+              "summarisation",
+              "code generation",
+              "RAG/Q&A",
+              "agentic/multi-step"
+            ]
+          },
+          "qualityRequirement": {
+            "type": "string",
+            "enum": [
+              "must stay frontier",
+              "good enough is fine",
+              "cheapest that works"
+            ]
+          },
+          "repeatedPrefixShare": { "type": "number" },
+          "batchableShare": { "type": "number" },
+          "inferredFields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "provider",
+                "modelId",
+                "requestsPerMonth",
+                "avgInputTokens",
+                "avgOutputTokens",
+                "taskType",
+                "qualityRequirement",
+                "repeatedPrefixShare",
+                "batchableShare"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "notes": { "type": "string" }
+  }
+}
 ```
 
-## Validated Output Schema (`src/lib/schemas.ts`)
+`src/lib/intakeSchema.ts` applies strict object validation: 1–8 lines, label length 1–80, model ID length 1–64, requests 1–500,000,000, input tokens 10–500,000, output tokens 1–100,000, both shares 0–1, and optional notes up to 300 characters. Unknown keys fail validation. Unknown catalog model IDs are replaced with a provider default and marked inferred.
 
-```ts
-export const intakeLineSchema = z.object({
-  label: z.string().trim().min(1).max(80),
-  provider: z.enum(["openai", "anthropic", "google", "mistral", "deepseek", "together"]),
-  modelId: z.string().min(1).max(64),
-  requestsPerMonth: z.number().finite().min(1).max(500_000_000),
-  avgInputTokens: z.number().finite().min(10).max(500_000),
-  avgOutputTokens: z.number().finite().min(1).max(100_000),
-  taskType: z.enum(["chat", "classification", "summarisation", "codegen", "rag", "agentic"]),
-  qualityRequirement: z.enum(["frontier", "good_enough", "cheapest"]),
-  repeatedPrefixPct: z.number().finite().min(0).max(95),
-  batchablePct: z.number().finite().min(0).max(100),
-  inferredFields: z.array(
-    z.enum([
-      "provider",
-      "modelId",
-      "requestsPerMonth",
-      "avgInputTokens",
-      "avgOutputTokens",
-      "taskType",
-      "qualityRequirement",
-      "repeatedPrefixPct",
-      "batchablePct",
-    ])
-  ),
-});
-```
+## Rationale
 
-## Why It Was Written This Way & What Didn't Work
+- Require `inferredFields` so users can distinguish stated values from estimates before calculation.
+- Use closed provider, task, quality, and inferred-field enums to prevent unsupported categories from reaching the calculator.
+- Keep the intake responsible for extraction only; deterministic math stays in `src/lib/costEngine.ts`.
+- Preserve a manual-form fallback for unavailable keys, rate or budget limits, timeouts, malformed JSON, and schema failures.
 
-1. **Explicit model ID mapping table in the system prompt:** Early drafts let the model pick freeform model names. When users wrote *"GPT-4-class models"* or *"Claude Opus"*, the model emitted legacy or non-existent slugs (`gpt-4o`, `claude-3-5-sonnet`). Adding the explicit 18-model ID table *and* a deterministic server-side snap-to-provider-default fallback in `validateAndNormalizeIntakeJson` eliminated schema rejections on legacy model names.
-2. **Task-specific token defaults instead of global defaults:** Initially we gave the prompt a single generic fallback (`1000 input / 200 output`). That produced wildly inaccurate baselines when a user pasted *"nightly job that tags 200k tickets"* (which really averages ~40 output tokens, not 200) or *"coding copilot"* (~3,000+ input tokens). Breaking defaults out by task type made inferred estimates realistic.
-3. **`inferredFields` audit trail:** Early versions hid which values were guessed vs. explicitly stated, which broke user trust during review. Making `inferredFields` a required array lets the UI render yellow `Inferred` badges on every guessed field and clear the badge the moment the user edits that input.
+## Failed prompt attempts
+
+Record only attempts that actually occurred. Include the prompt version/commit, input fixture, observed invalid output or usability failure, resulting change, and regression test. Do not copy hypothetical failure examples into this log as real events.
+
+| Date / prompt revision | Real failing input or behavior | Evidence / test | Change made |
+|---|---|---|---|
+| `YYYY-MM-DD / [COMMIT]` | `[DESCRIBE ACTUAL FAILURE OR WRITE "NOT OBSERVED"]` | `[LINK TEST, LOG, OR ISSUE]` | `[CHANGE OR "NONE"]` |
