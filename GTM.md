@@ -1,31 +1,40 @@
 # Go-to-Market Plan
 
-> Planning template only. Replace every bracketed value with evidence from your own target-user research and launch. Do not represent planned channels, targets, or expected conversion as actual results.
+*Note: All channel targets and week-1 numbers below are pre-launch planning estimates, not measured results.*
 
-## Target customer and problem
+## Exact target user
 
-**Initial customer:** `[ROLE, COMPANY STAGE/SIZE, INDUSTRY, AND GEOGRAPHY]`. Identify the person who owns an LLM budget or has to explain its growth, and the engineer who can provide request volume, average tokens, model choices, and latency constraints. Confirm these are the same buyer or document how they differ.
+A **Head of Engineering, Founding Engineer, or CTO at a Seed-to-Series B SaaS startup (8–60 employees)** running 1–4 production LLM features (support chat, document extraction, RAG, or nightly tagging) with **$2,000–$25,000/month in OpenAI or Anthropic spend**. They own the API invoice, report gross margin to founders or investors, and do not have a dedicated FinOps or ML-infra team.
 
-**Trigger:** `[DESCRIBE A REAL EVENT THAT CREATES URGENCY: INVOICE REVIEW, FEATURE LAUNCH, COST SPIKE, OR MODEL MIGRATION]`. Use customer interview wording only with permission. Record how often the trigger occurs, what they do today, how long it takes, and the cost of making a wrong recommendation.
+## The moment they need TokenTrim
 
-**Job to be done:** Help a team compare its present LLM workload with possible model, caching, batching, and routing choices before changing production traffic. The product should make assumptions visible; it is not a substitute for provider billing data or an evaluation suite.
+Two triggers create urgency:
+1. **Invoice shock:** Monthly API spend jumps after a traffic spike, a new feature launch, or context growth, and leadership asks why AI gross margins dropped before a board update.
+2. **New model launch:** A major model family drops and the team suspects they are overpaying on frontier models for routine classification or summarization, without a quick way to model caching and batch discounts together.
 
-## Positioning and proof
+They search phrases like *"OpenAI vs Anthropic API cost calculator"*, *"LLM prompt caching savings estimator"*, *"cut GPT API bill without hurting quality"*, or ask in founder Slack groups how peers are reducing token spend.
 
-**Positioning statement:** For `[TARGET USER]` who needs to `[JOB]`, TokenTrim provides `[VERIFIED PRODUCT DIFFERENCE]`. Unlike `[CURRENT ALTERNATIVE]`, it `[EVIDENCE-BACKED DISTINCTION]`.
+## Where they spend time online
 
-The initial trust proof should be the transparent calculation order, editable inferred inputs, linked official price sources, and a share report that omits contact details. Before making a savings claim, verify the rate card, cache/batch eligibility, quality constraint, and workload assumptions. Record `[PROOF LINK OR "NOT YET AVAILABLE"]`.
+- **Communities:** Hacker News ("Show HN"), `r/LocalLLaMA`, `r/OpenAI`, `r/SaaS`, AI Engineer Discord, LangChain and Vercel Discord servers.
+- **Newsletters:** TLDR AI, Latent Space, Ben's Bites, The Batch, Pragmatic Engineer.
+- **X / LinkedIn lists:** Indie SaaS founders sharing burn/API bills, AI engineering leads, LLM infra builders (router, eval, and observability accounts).
 
-## Acquisition experiments
+## First 100 users in 30 days ($0 paid budget)
 
-Choose at most a few channels that match interview evidence. For each experiment, complete: audience `[WHO]`; message `[WHAT]`; channel `[WHERE]`; owner `[WHO]`; start/end `[DATES]`; cash/time cost `[REAL AMOUNT/HOURS]`; success measure `[EVENT AND THRESHOLD]`; result `[OBSERVED RESULT]`; next action `[DECISION]`.
+- **Days 1–7 (Direct warm outreach — target: 20 users):** Message 40 engineering leads and founders in LinkedIn/Discord/alumni circles with a pre-filled TokenTrim example matching their public AI feature (no login required), asking them to sanity-check the assumptions rather than pitching Meterline.
+- **Days 8–14 (Show HN + teardown post — target: 45 users):** Publish a technical teardown titled *"Why naive caching + batch calculators double-count your LLM savings"* linking to TokenTrim's open, deterministic lever order (`downgrade → caching → batch → routing → committed capacity`). Post to Show HN and relevant Discord showcase channels following community rules.
+- **Days 15–22 (Shareable report loop — target: 20 users):** Every saved report generates a privacy-safe `/r/[id]` link with a dynamic Open Graph savings card for Slack, X, and internal CFO updates. Encourage early users to drop their anonymized report card in threads comparing model costs.
+- **Days 23–30 (Partner and newsletter pitches — target: 15 users):** Pitch the free calculator as a practical utility link to 5 boutique AI engineering newsletters (TLDR AI, Latent Space) and 3 fractional CTO / AI-audit consultants who regularly review client invoices.
 
-Candidate experiments to evaluate—not claims of planned or completed work—include a technical blog post showing reproducible calculations, direct product walkthroughs with engineering teams, a developer-community launch, and a partnership with a consultant or platform that sees LLM spend. Follow community rules and disclose affiliation. Do not manufacture endorsements or imply a provider partnership.
+## One distribution channel only Meterline could use
 
-## Funnel and launch plan
+**Outbound invoice-benchmarking through Meterline's existing routing-gateway prospects and capacity waitlist.** Because Meterline sells committed-use API capacity and sees aggregate, anonymized traffic patterns across providers, only Meterline can proactively send prospects a personalized *"you're sending ~X% of simple extraction traffic to frontier models — preview your savings without sharing a prompt"* report link and follow up automatically whenever a provider drops list pricing.
 
-Instrument landing visit → workload started → report calculated → report shared → qualified follow-up. For every stage, define an event, denominator, privacy policy, and baseline. Enter a real cohort size and date range before calculating conversion. A launch plan should name the responsible person, required asset, deadline, budget, and stop condition for each experiment.
+## What good week-1 numbers look like (targets)
 
-## Risks and learning agenda
-
-The key risks are unverified rate cards, weak correlation between capability labels and a customer's task, low willingness to share workload details, and an unclear path from free report to a paid Meterline service. For each, specify a test and an evidence threshold: `[RISK]`; `[TEST]`; `[PASS/FAIL RULE]`; `[RESULT DATE]`. After the first `[NUMBER]` real conversations, update the customer profile and channels based on observed behavior, including negative evidence.
+- **120–200** landing page visits from warm outreach and community posts
+- **50+** completed cost reports (≥ 40% landing-to-report rate)
+- **12+** copied/shared `/r/[id]` links
+- **10+** email captures (leads)
+- **3–5** high-savings (`>$1,000/mo`) reports requesting a Meterline review call

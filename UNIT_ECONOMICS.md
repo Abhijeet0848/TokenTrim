@@ -1,39 +1,52 @@
 # Unit Economics
 
-> Fill this with real vendor quotes, measured usage, and explicit assumptions. The figures below are formulas and placeholders, not actual revenue, customer economics, or a forecast.
+*Note: Figures below are explicit planning assumptions for Meterline's fictional business model — not audited revenue or actual customer invoices. TokenTrim itself is free.*
 
-## Business model to validate
+## What a converted customer is worth to Meterline
 
-Describe the paying customer and chargeable value: `[WHO PAYS]`, `[WHAT THEY BUY: SOFTWARE, USAGE, OR SERVICE]`, `[PRICING METRIC]`, and `[BILLING FREQUENCY]`. TokenTrim is currently a free estimator; do not imply that paid conversion or recurring revenue exists until it has been observed. Separate the free calculator from any proposed Meterline committed-capacity or routing offer.
+**Assumptions (high-savings ICP, `>$1,000/mo` modeled savings):**
+- **Average customer LLM API spend routed through Meterline:** **$10,000/month** ($120,000/year pass-through spend).
+- **Meterline take rate / gross margin on committed capacity + routing:** **15% gross margin** after wholesale capacity cost (e.g., Meterline negotiates ~32% below list, sells at 20% below list, keeps ~15% of routed billings net of infrastructure).
+- **Annual gross profit per customer (ACV margin):** `$10,000 × 12 × 15% =` **$18,000/year** ($1,500/month gross profit).
+- **Assumed average retention:** **24 months** (50% annual churn is pessimistic; ~3.5%/mo churn over 24 mo gives 2-year gross-profit LTV).
+- **Estimated LTV (gross profit):** `$1,500 × 24 =` **$36,000**.
 
-## ARR math
+*(Revenue definition: only Meterline's margin/platform fee counts as ARR — never raw pass-through API spend.)*
 
-Use the following relationship and fill each variable from evidence:
+## Variable cost to run TokenTrim (free lead magnet)
 
-```text
-Target ARR = [TARGET ARR]
-Annual revenue per account (ARPA) = [MONTHLY PRICE] * 12
-Required paying accounts = Target ARR / ARPA
-Monthly recurring revenue = [PAYING ACCOUNTS] * [MONTHLY PRICE]
-```
+- **AI intake (Gemini 3.1 Flash-Lite):** ~$0.0005–$0.002 per intake call; hard-capped in code at **$5/day ($150/month max)** across all visitors.
+- **Hosting & DB (Vercel + Supabase + Resend):** **~$25–$50/month** at early scale (<10k reports/mo), roughly **$0.005–$0.02 per report** blended.
+- **Total monthly fixed + capped tool cost:** **≤ $200/month** before founder/sales time.
 
-Show at least one base case and a sensitivity case. Document whether prices are net of discounts, refunds, taxes, and annual prepayment. If the offer is usage-based, calculate expected revenue from `[BILLABLE UNITS / ACCOUNT / MONTH] * [PRICE PER UNIT]`; do not count customer API spend as TokenTrim revenue.
+## Customer acquisition cost (CAC) by GTM channel
 
-## Variable costs and gross margin
+Assuming founder/engineer time valued at **$75/hour** and **$0 paid ad spend**:
 
-For one active account, estimate monthly cost from `[LLM INTAKE CALLS]`, `[TOKENS PER CALL]`, `[PROVIDER RATE]`, `[DATABASE/STORAGE]`, `[EMAIL]`, `[HOSTING]`, and `[SUPPORT TIME]`. Mark each value as measured, vendor-quoted, or assumed. Estimate:
+| Channel (from `GTM.md`) | Monthly effort / cost | Expected paying customers | Estimated CAC |
+|---|---|---|---|
+| Warm outreach (Discord/LinkedIn) | 12 hrs × $75 = $900 | 1.0 | **~$900** |
+| Show HN + technical teardown | 16 hrs × $75 = $1,200 | 1.5 | **~$800** |
+| Shareable `/r/[id]` referral loop | 4 hrs × $75 = $300 + $50 hosting | 1.0 | **~$350** |
+| Newsletters / fractional CTO partners | 8 hrs × $75 = $600 | 0.5 | **~$1,200** |
+| **Blended early-stage** | **~$3,050/mo** | **~4.0** | **~$763** (+ ~2 hrs sales call/lead ≈ **~$1,200–$1,800** fully loaded) |
 
-```text
-Gross profit = revenue - direct variable costs
-Gross margin = gross profit / revenue
-```
+At **$1,500/mo gross profit** per customer, payback period is **~1.2 months** — far below the 12-month SaaS benchmark.
 
-Include AI calls only for optional intake; report calculation is deterministic. Include failed/retried calls, free users, and any promotional usage when measuring blended costs.
+## Conversion rates needed to break even
 
-## Acquisition, retention, and payback
+At **$3,050/month** total GTM + tool cost and **$1,500/mo gross profit** per paying customer (ignoring multi-month LTV):
+- Break-even needs just **~0.25 new paying customers/month** to cover hosting/LLM cap ($200/mo), or **~2.1 new paying customers/month** to cover fully loaded founder time ($3,050/mo).
+- Working backward from **100 reports/month**:
+  - Report → email lead: **15%** (15 leads)
+  - Lead → qualified call booked (focusing on `>$1,000/mo` savings tier): **33%** (5 calls)
+  - Call → paying customer: **40%** (**2 customers/month**) → **~2% report-to-customer** makes the funnel profitable on month-1 gross profit alone.
+  - Sensitivity (half the close rate: **10% lead × 25% call × 25% close = 0.625%**): needs **~336 reports/month** to break even on $3,050/mo.
 
-For each channel, calculate CAC as `[CHANNEL CASH COST + ALLOCATED SALES / MARKETING LABOR] / [NEW PAYING CUSTOMERS]`. Estimate gross-profit LTV using a stated retention horizon and churn method; label it provisional until enough cohorts mature. Payback period is CAC divided by monthly gross profit per account. Enter actual cohort sizes, date range, conversion definitions, and confidence limits: `[COHORT / PERIOD / SOURCE]`.
+## What has to be true for $1M ARR in 18 months
 
-## Decision thresholds
-
-Set thresholds before running the experiment: minimum `[GROSS MARGIN]`, maximum `[CAC]`, maximum `[PAYBACK PERIOD]`, and evidence required to continue. Record the owner and review date. If there are no paying customers or invoice-level costs yet, write **Not measured** rather than substituting a made-up benchmark.
+At **$18,000 ARR per customer** (Meterline's 15% net margin on $10k/mo spend):
+- **Required active paying customers:** `$1,000,000 / $18,000 ≈` **56 paying customers** (or ~**62 cumulative wins** assuming ~10% churn over 18 months).
+- **Required pace:** **~3.5 new paying customers/month** over 18 months.
+- **Required funnel at 1% report-to-customer conversion** (12% lead × 30% call × 28% close): **~350 qualified reports/month** (**~6,300 reports total**).
+- **Core assumptions that must hold:** (1) average routed spend stays ≥$10k/mo, (2) Meterline actually delivers a reliable ≥20% discount off list while retaining 15% margin, (3) free TokenTrim reports earn enough trust to pull ~350–500 high-spend teams/month via SEO, Show HN, and `/r/[id]` sharing.
