@@ -54,7 +54,7 @@ flowchart TD
 
 ## Scaling plan for 10,000 reports/day
 
-Ten thousand reports per day averages about **7 reports per minute**; actual peak traffic must be measured before sizing infrastructure. First, load-test report creation, public report reads, rate-limit RPCs, and OG generation with representative payloads. Record `[measured peak requests/second]`, `[p95 latency]`, `[database connections]`, and `[error rate]` before choosing capacity.
+Ten thousand reports per day averages about **7 reports per minute**; actual peak traffic has not yet been load-tested and must be measured before sizing infrastructure. First, load-test report creation, public report reads, rate-limit RPCs, and OG generation with representative payloads to capture peak requests/second, p95 latency, database connection count, and error rate before choosing capacity.
 
 Keep report writes small and indexed by public ID; use Supabase connection pooling and inspect query latency. Cache immutable public report responses and OG images at the CDN, while ensuring cache keys never include private lead data. Monitor storage growth, index/query plans, RPC contention, and email-provider failures.
 

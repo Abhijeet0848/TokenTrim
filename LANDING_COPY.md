@@ -5,7 +5,7 @@
 - **Headline (8 words; maximum 10):** Estimate LLM spend. Find room to save.
 - **Subheadline (18 words; maximum 25):** Describe your workloads, review the assumptions, and compare deterministic cost scenarios before changing your production stack.
 - **Primary CTA:** Calculate my savings
-- **Secondary CTA:** `[OPTIONAL SECONDARY ACTION]`
+- **Secondary CTA:** Fill example workload
 
 ## Trust and social proof
 
@@ -15,9 +15,9 @@
 
 ## Product proof points
 
-- `[ADD VERIFIED PRODUCT CAPABILITY OR LINK TO THE CALCULATION METHOD]`
-- `[ADD VERIFIED PRICING SOURCE COVERAGE; DO NOT CLAIM ALL PRICES ARE VERIFIED UNTIL THEY ARE]`
-- `[ADD DEPLOYED SECURITY / PRIVACY EVIDENCE OR REMOVE THIS CLAIM]`
+- Deterministic TypeScript cost engine with sequential lever order (downgrade → caching → batch → routing → assumed 20% committed capacity) so dollars are never double-counted; see [`ARCHITECTURE.md`](ARCHITECTURE.md).
+- Covers 6 providers (17 active models + 1 retired legacy entry) with source links checked on 2026-12-20 in [`PRICING_SOURCES.md`](PRICING_SOURCES.md).
+- Public share reports (`/r/[id]`) strip email and company details by storing them in a separate private `leads` table with RLS enabled in [`supabase/schema.sql`](supabase/schema.sql).
 
 ## Frequently asked questions
 
@@ -35,7 +35,7 @@ No. Optional AI intake helps turn a plain-English description into editable work
 
 ### Do I need an account?
 
-No login is required to use the calculator. `[VERIFY THIS REMAINS TRUE FOR THE DEPLOYED VERSION.]`
+No login is required to use the calculator or view a shared report link.
 
 ### Can I share a report?
 

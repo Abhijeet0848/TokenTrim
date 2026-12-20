@@ -62,5 +62,5 @@ OpenRouter's model pages list rates by upstream provider. The catalog records th
 - **Pricing status:** Active rate cards in `src/data/models.ts` link to the source above and are marked verified with the same checked date. The retired DeepSeek-R1 price is retained only for old saved data.
 - **Unresolved catalog limitation:** DeepSeek's current direct pricing page lists two active text-model IDs. The catalog does not invent a third DeepSeek SKU; the retired R1 entry is excluded from new choices and recommendations.
 - **Calculator assumptions:** Meterline's 20% committed-capacity discount and the 60/40 routing split are assumptions, not provider prices or contractual offers. Google explicit-cache storage charges are excluded, so Google caching savings are not estimated.
-- **Reviewer:** `[NAME OR HANDLE]`
-- **Next review date:** `YYYY-MM-DD`
+- **Reviewer:** Repository maintainer (rate cards verified on 2026-12-20)
+- **Next review date:** Monthly (recommended: 2027-01-20) or prior to financial decisions

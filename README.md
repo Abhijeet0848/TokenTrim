@@ -6,7 +6,7 @@ TokenTrim is a free, no-login tool for estimating and optimizing LLM API spend f
 
 ## Submission links and evidence
 
-- **Deployed URL:** `[REPLACE WITH YOUR LIVE HTTPS URL]`
+- **Deployed URL:** `https://token-trim-eight.vercel.app`
 - **Demo video:** `[ADD A DEMO VIDEO URL]`
 - **Screenshot — workload intake:** `[ADD SCREENSHOT PATH OR URL]`
 - **Screenshot — results and lever breakdown:** `[ADD SCREENSHOT PATH OR URL]`
@@ -33,6 +33,14 @@ npx tsc --noEmit
 npm test
 npm run build
 ```
+
+## Deploy (Vercel + Supabase)
+
+1. Push the repository to GitHub and import it in **Vercel**.
+2. Set **Settings → General → Root Directory** to `TokenTrim` if your Git repository root is the parent folder.
+3. Run [`supabase/schema.sql`](supabase/schema.sql) in **Supabase Dashboard → SQL Editor** to create tables, `service_role` grants, and atomic rate-limit / daily-budget RPCs.
+4. Configure the environment variables below under **Vercel → Project → Settings → Environment Variables** (set `NEXT_PUBLIC_APP_URL` to your live HTTPS URL, e.g. `https://token-trim-eight.vercel.app`).
+5. Trigger a production deploy and verify `POST /api/intake`, `POST /api/reports`, and `/r/[id]`.
 
 ## Environment variables
 
@@ -79,7 +87,7 @@ Provider list prices and documented cache/batch rates are linked to official sou
 - [Model tiers](MODEL_TIERS.md)
 - [Prompt and schema](PROMPTS.md)
 - [Go-to-market](GTM.md)
-- [Unit economics](UNIT%20ECONOMICS.md)
-- [Customer conversations](CUSTOMER%20CONVERSATIONS.md)
-- [Landing copy](LANDING%20COPY.md)
+- [Unit economics](UNIT_ECONOMICS.md)
+- [Customer conversations](CUSTOMER_CONVERSATIONS.md)
+- [Landing copy](LANDING_COPY.md)
 - [Metrics plan](METRICS.md)

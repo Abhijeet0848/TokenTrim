@@ -135,4 +135,5 @@ Record only attempts that actually occurred. Include the prompt version/commit, 
 
 | Date / prompt revision | Real failing input or behavior | Evidence / test | Change made |
 |---|---|---|---|
-| `YYYY-MM-DD / [COMMIT]` | `[DESCRIBE ACTUAL FAILURE OR WRITE "NOT OBSERVED"]` | `[LINK TEST, LOG, OR ISSUE]` | `[CHANGE OR "NONE"]` |
+| `2026-12-15` (`3834e3a`) | Malformed JSON, out-of-range fields, and hallucinated model IDs covered defensively by automated schema tests | `src/lib/intake.test.ts`, `tests/intake.test.ts` | Enforced strict Zod schema, snapped unknown model IDs to provider default with `inferredFields`, and fell back to manual editor |
+| `2026-12-20` (`4c2ff23`) | Production intake returned `503` even with valid Gemini output because `reserve_intake_budget` threw Postgres `42702` (`column reference "reserved_usd" is ambiguous`) | Live Supabase RPC check | Qualified `public.intake_daily_budget` columns with alias `b` in `supabase/schema.sql` |
