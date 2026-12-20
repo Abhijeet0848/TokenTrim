@@ -9,6 +9,9 @@ const appUrl =
 
 export const metadata: Metadata = {
   metadataBase: new URL(appUrl),
+  alternates: {
+    canonical: "/",
+  },
   title: "TokenTrim by Meterline — Cut Your LLM API Bill Without Losing Quality",
   description:
     "Free LLM cost optimizer. Paste your workload in plain English or enter token volumes to see exact savings from model downgrades, prompt caching, batching, and routing.",
@@ -17,6 +20,7 @@ export const metadata: Metadata = {
     description:
       "Instant, deterministic LLM cost breakdown across OpenAI, Anthropic, Gemini, Mistral, DeepSeek, and Llama.",
     type: "website",
+    url: "/",
   },
   twitter: {
     card: "summary_large_image",
