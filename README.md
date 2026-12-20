@@ -4,16 +4,7 @@
 
 TokenTrim is a free, no-login tool for estimating and optimizing LLM API spend from plain-English descriptions or manually entered workloads. It calculates recommendations deterministically and presents savings estimates that must be checked against current provider pricing before financial decisions.
 
-## Submission links and evidence
 
-- **Deployed URL:** `https://token-trim-eight.vercel.app`
-- **Demo video:** `[ADD A DEMO VIDEO URL]`
-- **Screenshot — workload intake:** `[ADD SCREENSHOT PATH OR URL]`
-- **Screenshot — results and lever breakdown:** `[ADD SCREENSHOT PATH OR URL]`
-- **Screenshot — public share report:** `[ADD SCREENSHOT PATH OR URL]`
-- **Measured Lighthouse results:** `[ADD REAL PERFORMANCE / ACCESSIBILITY / BEST-PRACTICES SCORES OR MARK NOT MEASURED]`
-
-Do not submit placeholder links or unverified Lighthouse scores as real evidence.
 
 ## Quick start
 
