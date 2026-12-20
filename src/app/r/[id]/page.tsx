@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ResultsView } from "@/components/ResultsView";
-import { formatInr } from "@/lib/currency";
+import { formatUsd } from "@/lib/currency";
 import { getPublicReportById } from "@/lib/storage";
 
 export const runtime = "nodejs";
@@ -23,10 +23,10 @@ export async function generateMetadata({
     };
   }
 
-  const monthlySavings = formatInr(report.summary.monthlySelfServeSavings);
-  const annualSavings = formatInr(report.summary.annualSelfServeSavings);
-  const currentSpend = formatInr(report.summary.currentMonthlySpend);
-  const optimisedSpend = formatInr(report.summary.optimisedMonthlySpend);
+  const monthlySavings = formatUsd(report.summary.monthlySelfServeSavings);
+  const annualSavings = formatUsd(report.summary.annualSelfServeSavings);
+  const currentSpend = formatUsd(report.summary.currentMonthlySpend);
+  const optimisedSpend = formatUsd(report.summary.optimisedMonthlySpend);
 
   const title = `Save ${monthlySavings}/mo (${annualSavings}/yr) on LLM APIs — TokenTrim Report`;
   const description = `Current spend: ${currentSpend}/mo → Optimised: ${optimisedSpend}/mo (${report.summary.savingsPct}% reduction) across ${report.summary.lines.length} workload line(s).`;

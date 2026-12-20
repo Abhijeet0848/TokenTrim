@@ -11,7 +11,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { MAX_INTAKE_INPUT_CHARS } from "@/lib/intake-constants";
-import { formatInrExact } from "@/lib/currency";
+import { formatUsdExact } from "@/lib/currency";
 import {
   getModelsByProvider,
   PROVIDERS,
@@ -531,7 +531,7 @@ export function WorkloadBuilder() {
                     >
                       {providerModels.map((m) => (
                         <option key={m.id} value={m.id}>
-                          {m.name} ({formatInrExact(m.inputPer1M).replace(/\.00$/, "")}/{formatInrExact(m.outputPer1M).replace(/\.00$/, "")})
+                          {m.name} ({formatUsdExact(m.inputPer1M).replace(/\.00$/, "")}/{formatUsdExact(m.outputPer1M).replace(/\.00$/, "")})
                         </option>
                       ))}
                     </select>

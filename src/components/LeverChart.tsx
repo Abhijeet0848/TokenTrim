@@ -1,5 +1,5 @@
 import { LeverBreakdown } from "@/lib/cost-engine";
-import { formatInr } from "@/lib/currency";
+import { formatUsd } from "@/lib/currency";
 
 interface LeverChartProps {
   currentMonthlySpend: number;
@@ -80,7 +80,7 @@ export function LeverChart({
             <div className="flex items-baseline justify-between gap-2 sm:col-span-4">
               <span className="text-xs font-medium text-slate-700 sm:text-sm">{bar.label}</span>
               <span className={`font-mono text-xs tabular-nums ${bar.textClass}`}>
-                {bar.isSavings && bar.amount > 0 ? `−${formatInr(bar.amount)}` : formatInr(bar.amount)}
+                {bar.isSavings && bar.amount > 0 ? `−${formatUsd(bar.amount)}` : formatUsd(bar.amount)}
               </span>
             </div>
             <div className="sm:col-span-6">

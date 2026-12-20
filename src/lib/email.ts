@@ -1,5 +1,5 @@
 import { Resend } from "resend";
-import { formatInr } from "./currency";
+import { formatUsd } from "./currency";
 
 export interface SendReportEmailParams {
   to: string;
@@ -25,8 +25,8 @@ export async function sendReportEmail(
   }
 
   const resend = new Resend(apiKey);
-  const formattedMonthly = formatInr(params.monthlySavings);
-  const formattedAnnual = formatInr(params.annualSavings);
+  const formattedMonthly = formatUsd(params.monthlySavings);
+  const formattedAnnual = formatUsd(params.annualSavings);
 
   const subject = params.alertOnly
     ? "Price-drop alerts enabled for your TokenTrim stack"
