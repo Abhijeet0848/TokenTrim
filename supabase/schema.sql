@@ -130,9 +130,9 @@ begin
   values (v_date, 0)
   on conflict (budget_date) do nothing;
 
-  select reserved_usd into v_reserved
-  from public.intake_daily_budget
-  where budget_date = v_date
+  select b.reserved_usd into v_reserved
+  from public.intake_daily_budget as b
+  where b.budget_date = v_date
   for update;
 
   if v_reserved + p_reservation_usd > p_daily_limit_usd then
@@ -141,9 +141,9 @@ begin
   end if;
 
   v_reserved := v_reserved + p_reservation_usd;
-  update public.intake_daily_budget
+  update public.intake_daily_budget as b
   set reserved_usd = v_reserved, updated_at = clock_timestamp()
-  where budget_date = v_date;
+  where b.budget_date = v_date;
 
   return query select true, v_reserved::double precision;
 end;
