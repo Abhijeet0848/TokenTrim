@@ -128,8 +128,17 @@ export async function POST(req: NextRequest) {
     stored = await savePublicReport(parsed.data, summary);
   } catch (err) {
     console.error("[TokenTrim reports] report persistence failed:", err);
+    const message = err instanceof Error ? err.message.toLowerCase() : "";
+    const isSchemaOrPermissionError =
+      message.includes("permission denied") ||
+      message.includes("does not exist") ||
+      message.includes("schema cache");
     return NextResponse.json(
-      { error: "Could not save the report. Please check the server configuration and try again." },
+      {
+        error: isSchemaOrPermissionError
+          ? "Database schema or service_role permissions are missing. Run supabase/schema.sql in the Supabase SQL editor, then try again."
+          : "Could not save the report. Please check the server configuration and try again.",
+      },
       { status: 500 }
     );
   }

@@ -46,6 +46,15 @@ alter table public.leads enable row level security;
 alter table public.api_rate_limits enable row level security;
 alter table public.intake_daily_budget enable row level security;
 
+-- Ensure service_role can access the schema and tables explicitly.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on table
+  public.reports,
+  public.leads,
+  public.api_rate_limits,
+  public.intake_daily_budget
+to service_role;
+
 create or replace function public.consume_rate_limit(
   p_bucket text,
   p_max_requests integer,
